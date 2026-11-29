@@ -104,5 +104,99 @@ All interactive features are plain JavaScript and CSS, no external libraries. St
 ## Cache policy (2026-11-29)
 
 - `nginx.conf` sends `Cache-Control: no-cache` for everything, so browsers revalidate on every visit.
-- `index.html` loads `app.js` and `styles.css` with a `?v=` token (`20261129-cachefix`). **Bump the token on every deploy** — it is what forces a fresh fetch even for a browser holding a stale cached copy.
+- `index.html` loads `app.js` and `styles.css` with a `?v=` token (`20261129-ui1`). **Bump the token on every deploy** (current token: `20261129-e1`, set at integration 2026-11-29) — it is what forces a fresh fetch even for a browser holding a stale cached copy.
 - Background: before this fix the server sent `max-age=14400` and the assets were unversioned, so browsers kept serving the pre-remediation `app.js` for up to 4 hours after a deploy (and a hard refresh did not clear it in the test browser).
+
+## UI refinement (2026-11-29)
+
+Visual/UX pass on the brief in `../UI-REFINEMENT-BRIEF.md` — not a rebuild.
+No content, task, or behaviour was removed; see `../UI-REFINEMENT-REPORT.md`.
+
+- Design system in `styles.css`: brief §2 palette as CSS tokens (navy `#12324f`,
+  dark navy `#0b1f33`, primary blue `#2563eb`, success `#15803d`, warning `#b45309`,
+  error `#b91c1c`, info `#0369a1`, background `#f8fafc`, text `#172033`,
+  secondary text `#64748b`, border `#e2e8f0`); Inter-first system font stack,
+  monospace for code; 4px/8px spacing scale; 8px/6px radii; blue = primary
+  actions/active navigation, green = completed/successful states only.
+- Application shell: persistent left sidebar (Learning + Tools groups, active
+  section highlight, per-module completion counts) + content column; mobile
+  drawer (≤1024px) with backdrop, Escape to close; desktop collapse button.
+- Dashboard: module cards with description, count, bar, status label
+  (Not started / In progress / ✓ Complete) and continue link; Continue
+  Learning is the primary action; supporting panels kept compact.
+- Lessons: breadcrumbs + prev/next navigation on Modules 1–4 and the Final
+  Capstone; reading column max 880px; destructive safety warnings are red
+  and distinct from amber notes; expected-output code blocks are dashed
+  and light, commands stay dark.
+- Interactive tools: consistent quiz/assessment/simulator/command-reference/
+  glossary/portfolio styling; quiz options highlight on hover and when
+  selected; assessment pass mark (4/5, 80%) already shown in the rendered
+  assessment text; checkboxes keep `dba-workshop-v2` persistence.
+- Motion (§16): 150–400ms transitions, animated progress bars, smooth
+  scrolling, all disabled under `prefers-reduced-motion`. No libraries, no
+  CDNs, plain CSS/JS only.
+- Cache token bumped to `?v=20261129-ui1` on both asset URLs (see above).
+- Regression: `../UI-JSDOM-TEST.js` 40/40, `../PHASE-9-JSDOM-TEST.js` 44/44,
+  `../REMEDIATION-TEST.js` 92/92 — all passing after the pass.
+- Deliberately not done: per-lesson sticky table of contents (the sidebar
+  already provides persistent section navigation); per-task duration on the
+  Continue card (no duration data in the task registry — nothing invented).
+- Still NOT TESTED: real-phone render, browser console, keyboard-only
+  walkthrough in a real browser, live-DB execution of any lab command.
+
+## Workstream C — Learning features (2026-11-29, isolated copy only)
+
+Lab Notebook + evidence tracker, Cloud DBA Skills Matrix, and Revision hub
+(weak topics, review-incorrect, flashcards). Full report:
+`../WORKSTREAM-C-REPORT.md`; tests: `../WORKSTREAM-C-TEST.js` (71/71 PASS).
+
+- New state keys only (`notebook`, `skills`, `revision`) under the same
+  `dba-workshop-v2` key; existing buckets untouched, saved progress carries
+  over, bad data falls back to defaults.
+- New sections `#lab-notebook`, `#skills-matrix`, `#revision` + 3 sidebar
+  Tools links (sidebar now has 15 links; the UI suite's U1 check expects
+  12 and must be updated at integration time).
+- Explanations audit: all 49 KC MCQs + 20 assessment questions now have
+  complete `why` / `whyWrong` (3 empty slots filled, grounded in the
+  lessons: kc-m4-automation Q3, module-1 assessment Q2, module-2
+  assessment Q2).
+- Cache token NOT bumped here — still `?v=20261129-ui1`; the integration
+  deploy bumps it.
+- Still NOT TESTED: real browser, real phone, browser console,
+  keyboard-only walkthrough, live-DB execution of any lab command.
+
+## Workstream D — Interactive DBA training, search, cost guardrails (2026-11-29)
+
+Built in the isolated copy `site-d/` (never merged into the live site by this workstream). New features, all in clearly-delimited `WORKSTREAM D` sections:
+
+- **SQL / RMAN playground** (`#playground`): textarea editor with line numbers, SQL/RMAN detection, lightweight syntax highlighting, copy action, 8-example command library, 6 preloaded exercises with expected output, hints, solutions and reset. Simulated only — `pgExecute()` is the single execution adapter; it matches learner text against the preloaded exercises and returns the lesson's own expected output, labelled "SIMULATED OUTPUT — not executed against a real database". No backend, no credentials.
+- **Production DBA Mission Center** (`#missions`): 12 incident scenarios (ORA-00257, FRA full, missing datafile, control file loss, SPFILE loss, archive log destination full, Data Guard apply lag, instance unavailable, high CPU, slow SQL / plan regression, RDS failover, connectivity failure). Each has description, environment, symptoms, diagnostic commands, four decision points, verification and post-incident review. Transparent scoring: accuracy 40, safe recovery 30, process 20, verification 10; dangerous actions cost 15 points. Every mission is labelled a simulation.
+- **Interview prep upgrade**: all 62 questions kept, now tagged by topic (Recruiter 4, Fundamentals 3, RMAN 10, Data Guard/RAC 12, Performance 10, RDS 5, OCI 1, Migration 5, Security 4, Incidents 4, Automation 4 new); topic filter chips, random-question picker, per-question "Confident" marks saved in the browser. No AI coach, no external services.
+- **Global search**: sidebar search box (`/` or Ctrl+K to focus), word-based matching over lessons, commands, glossary, interview questions, resources, simulator, missions and playground; arrow-key navigation, Enter to go, Escape to close; max 2 results per type in the 8 shown.
+- **Cloud lab cost guardrails** (Module 3): prerequisite checklist, estimated-cost warning (no prices quoted — check the current AWS pricing page), cleanup checklist, verification that billable resources are gone, optional vs mandatory paid labs.
+
+State: three new top-level keys only — `playground`, `missions`, `interview` — in the same `dba-workshop-v2` key; existing keys and saved progress untouched. Tests: `WORKSTREAM-D-TEST.js` 54/54 PASS; Phase 9 44/44, Remediation 92/92 PASS against this copy. One expected UI-suite failure: the sidebar now has 14 links (was 12) — the UI suite's count check needs updating to 14 at integration. Not tested in a real browser: phone render, console, keyboard-only walkthrough, live-DB execution.
+## Integration — Workstream E (2026-11-29, this copy is now the merged site)
+
+Merged Workstreams C and D into the UI-refined base with `git merge-file`
+(3-way, base = pre-work site): 4 conflicts in `app.js` (emptyState,
+load(), the appended feature blocks, init), 1 in `styles.css` (appended
+blocks), 0 in `index.html`, 1 in `README.md` (appended changelogs) — all
+resolved by keeping both sides, C first then D. No function, CSS class or
+element ID collides between C and D (verified by audit). Final sidebar:
+17 links (Learning 6 + Tools 11: Incident simulator, Mission Center,
+Playground, Lab Notebook, Skills Matrix, Interview prep, Command
+reference, Portfolio, Glossary, Resources, Revision).
+
+- **Progress export/import (brief Bug 4)** — NEW in this pass: dashboard
+  "Export progress (JSON)" downloads the full state (all 11 buckets) as
+  one JSON file; import accepts a file or pasted JSON, validates with the
+  same `cleanState()` `load()` uses, rejects invalid JSON / unrecognised
+  shape safely with a plain-language message and leaves saved progress
+  untouched, and requires explicit confirmation before overwriting.
+  Reset keeps its confirmation and now names every bucket it clears.
+- Cache token bumped to `?v=20261129-e1` on both asset URLs.
+- Tests: see `../INTEGRATION-REPORT.md` and `../INTEGRATION-TEST.js`.
+- Still NOT TESTED: real browser, real phone (390px), browser console,
+  keyboard-only walkthrough, live-DB execution, file download/upload in a
+  real browser.

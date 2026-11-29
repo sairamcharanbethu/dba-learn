@@ -104,9 +104,156 @@
   var TASK_BY_ID = {};
   TASK_REGISTRY.forEach(function (t) { TASK_BY_ID[t.id] = t; });
 
+  /* === WORKSTREAM C (2026-11-29): Lab Notebook + Skills Matrix + Revision ===
+     Data, defaults and validation for the three new top-level state keys
+     (notebook, skills, revision). These are defined BEFORE load() runs so
+     load() can validate saved values against them. Nothing here touches
+     the existing tasks/quizzes/knowledge/portfolio/simulator buckets. */
+
+  // Lab notebook statuses (brief §6). A status is set by the learner only
+  // — nothing in the app ever auto-marks a lab demonstrated/verified.
+  var NOTEBOOK_STATUSES = [
+    { id: 'planned', label: 'Planned' },
+    { id: 'in-progress', label: 'In progress' },
+    { id: 'simulated', label: 'Simulated' },
+    { id: 'executed', label: 'Executed' },
+    { id: 'evidence', label: 'Evidence recorded' },
+    { id: 'verified', label: 'Verified' }
+  ];
+  var NOTEBOOK_STATUS_IDS = {};
+  NOTEBOOK_STATUSES.forEach(function (s) { NOTEBOOK_STATUS_IDS[s.id] = true; });
+
+  // Free-text fields on a notebook entry, in display order.
+  var NOTEBOOK_FIELDS = [
+    { key: 'commands', label: 'Commands executed', rows: 5, mono: true },
+    { key: 'output', label: 'Actual command output', rows: 5, mono: true },
+    { key: 'observations', label: 'Observations', rows: 3 },
+    { key: 'errors', label: 'Errors encountered', rows: 3 },
+    { key: 'troubleshooting', label: 'Troubleshooting steps', rows: 3 },
+    { key: 'resolution', label: 'Resolution', rows: 3 },
+    { key: 'lessons', label: 'Lessons learned', rows: 3 }
+  ];
+
+  // Structured lab completion checklist (brief §6) — the same five steps
+  // for every lab, so evidence is comparable across labs.
+  var NOTEBOOK_CHECKLIST = [
+    { key: 'prep', label: 'Prerequisites checked (environment, backup, disposable target)' },
+    { key: 'ran', label: 'Commands run and recorded above' },
+    { key: 'output', label: 'Actual output recorded (not retyped from memory)' },
+    { key: 'verified', label: 'Verification steps run (query, LIST, report — the lab says what proves it)' },
+    { key: 'cleanup', label: 'Cleanup done (test instance / files removed or kept deliberately)' }
+  ];
+
+  // Capstone deliverables a notebook entry can link to: every task whose
+  // id contains '-cap-' plus all Final Capstone tasks.
+  var CAPSTONE_TASKS = TASK_REGISTRY.filter(function (t) {
+    return t.module === 'final-capstone' || t.id.indexOf('-cap-') !== -1;
+  });
+
+  // Cloud DBA skills matrix (brief §7): the 12 categories from the brief.
+  // `suggested` lists workshop tasks that practise the skill — offered as
+  // one-click links the learner may add, never auto-linked. Statuses are
+  // learner-set only; completing a lesson never changes a skill status.
+  var SKILL_STATUSES = [
+    { id: 'not-started', label: 'Not started' },
+    { id: 'learning', label: 'Learning' },
+    { id: 'practiced', label: 'Practiced' },
+    { id: 'demonstrated', label: 'Demonstrated' }
+  ];
+  var SKILL_STATUS_IDS = {};
+  SKILL_STATUSES.forEach(function (s) { SKILL_STATUS_IDS[s.id] = true; });
+
+  var SKILLS = [
+    { id: 'oracle-dba', name: 'Oracle database administration', blurb: 'Day-to-day administration of Oracle 19c: instance, storage, users, upgrades, cloning.', suggested: ['m1-sqldev', 'm4-plsql'] },
+    { id: 'rman-recovery', name: 'RMAN and recovery', blurb: 'Backups, restore, point-in-time recovery, corruption handling, FRA management.', suggested: ['m1-full-backup', 'm1-incr', 'm1-lost-datafile', 'm1-lost-controlfile', 'm1-lost-spfile', 'm1-corruption', 'm1-cap-validate'] },
+    { id: 'dataguard-ha', name: 'Data Guard and high availability', blurb: 'Standby lag, switchover vs failover, Broker, protection modes, Fast-Start Failover.', suggested: ['m2-lag', 'm2-decision', 'm2-broker-fsfo', 'm2-cap-lag', 'm2-cap-tree'] },
+    { id: 'rac-asm', name: 'RAC and ASM', blurb: 'Clusterware, node failure, services, ASM disk groups, failure groups, rebalancing.', suggested: ['m2-rac-failure', 'm2-asm', 'm2-services-asm'] },
+    { id: 'aws-rds', name: 'AWS RDS for Oracle', blurb: 'Provisioning, snapshots, Multi-AZ, CloudWatch Database Insights, cost guardrails.', suggested: ['m3-rds-create', 'm3-snapshot', 'm3-multiaz', 'm3-network-cloudwatch'] },
+    { id: 'oci', name: 'OCI database services', blurb: 'OCI Base Database Service and Autonomous Database concepts, provisioning, backup.', suggested: ['m3-compare', 'm3-oci-migration'] },
+    { id: 'migration', name: 'Database migration', blurb: 'Assessment, Data Pump, DMS/SCT, character sets, validation, cutover and rollback.', suggested: ['m3-migrate', 'm3-cap-migrate', 'm3-cap-cutover', 'm3-cap-rollback', 'm3-oci-migration'] },
+    { id: 'performance', name: 'Performance tuning', blurb: 'Execution plans, statistics, wait events, AWR, SQL Trace/TKPROF, baselines.', suggested: ['m4-awr', 'm4-slow-query', 'm4-plan-stats', 'm4-cap-case', 'm4-cap-awr'] },
+    { id: 'security', name: 'Security and auditing', blurb: 'Least privilege, Unified Auditing, TDE prerequisites, credential handling.', suggested: ['m4-security', 'm4-sec-auto'] },
+    { id: 'monitoring', name: 'Monitoring and alerting', blurb: 'CloudWatch alarms, Database Insights, AWR baselines, FRA and lag monitoring.', suggested: ['m3-network-cloudwatch', 'm3-multiaz', 'm4-awr'] },
+    { id: 'automation', name: 'Automation and scripting', blurb: 'Shell, Python, SQL*Plus scripting, DBMS_SCHEDULER, idempotent scripts, Ansible.', suggested: ['m4-automation', 'm4-cap-scripts', 'm4-sec-auto'] },
+    { id: 'incident', name: 'Incident management', blurb: 'Diagnosing failures, runbooks, recovery under pressure, post-incident review.', suggested: ['m2-rac-failure', 'm1-lost-datafile', 'm1-corruption', 'm2-cap-stories', 'final-mock-3'] }
+  ];
+  var SKILL_BY_ID = {};
+  SKILLS.forEach(function (s) { SKILL_BY_ID[s.id] = s; });
+
+  // ---- Workstream C validation helpers (defensive, never throw). ----
+  function clampStr(v, max) {
+    if (v === undefined || v === null) return '';
+    return String(v).slice(0, max || 20000);
+  }
+
+  function defaultNotebookEntry() {
+    var checklist = {};
+    NOTEBOOK_CHECKLIST.forEach(function (c) { checklist[c.key] = false; });
+    return { status: 'planned', date: '', env: '', commands: '', output: '', observations: '', errors: '', troubleshooting: '', resolution: '', lessons: '', checklist: checklist, capstone: [], evidence: null };
+  }
+
+  // Validate a saved notebook entry; returns a clean copy or null.
+  function validNotebookEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var e = defaultNotebookEntry();
+    if (NOTEBOOK_STATUS_IDS[raw.status]) e.status = raw.status;
+    if (typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date)) e.date = raw.date;
+    e.env = clampStr(raw.env, 500);
+    NOTEBOOK_FIELDS.forEach(function (f) { e[f.key] = clampStr(raw[f.key]); });
+    if (raw.checklist && typeof raw.checklist === 'object') {
+      NOTEBOOK_CHECKLIST.forEach(function (c) { e.checklist[c.key] = raw.checklist[c.key] === true; });
+    }
+    if (Array.isArray(raw.capstone)) {
+      raw.capstone.forEach(function (id) {
+        if (typeof id === 'string' && TASK_BY_ID[id] && CAPSTONE_TASKS.some(function (t) { return t.id === id; }) && e.capstone.indexOf(id) === -1) e.capstone.push(id);
+      });
+    }
+    // Evidence: a small data URL captured locally, never uploaded. Only
+    // image or plain-text evidence is kept, and only up to 200 KB.
+    if (raw.evidence && typeof raw.evidence === 'object') {
+      var ev = raw.evidence;
+      if (typeof ev.dataUrl === 'string' && ev.dataUrl.indexOf('data:') === 0 && ev.dataUrl.length <= 200 * 1024 &&
+          typeof ev.type === 'string' && (/^image\//.test(ev.type) || ev.type === 'text/plain')) {
+        e.evidence = { name: clampStr(ev.name, 200), type: ev.type, size: (typeof ev.size === 'number' ? ev.size : 0), dataUrl: ev.dataUrl };
+      }
+    }
+    return e;
+  }
+
+  // Validate a saved skill entry; returns a clean copy or null.
+  function validSkillEntry(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var s = { status: 'not-started', links: [] };
+    if (SKILL_STATUS_IDS[raw.status]) s.status = raw.status;
+    if (Array.isArray(raw.links)) {
+      raw.links.forEach(function (ref) {
+        if (typeof ref === 'string' && validSkillLink(ref) && s.links.indexOf(ref) === -1) s.links.push(ref);
+      });
+    }
+    return s;
+  }
+
+  // A skill link is 'task:<taskId>', 'notebook:<taskId>' or 'sim:<simId>'.
+  // Note: this runs inside load(), before the SIMULATOR array is defined
+  // later in this file, so 'sim:' refs are accepted on shape alone and
+  // resolved to a label at render time (unknown ids show as unknown).
+  function validSkillLink(ref) {
+    if (typeof ref !== 'string') return false;
+    var parts = ref.split(':');
+    if (parts.length !== 2 || !/^[a-z0-9-]+$/.test(parts[1])) return false;
+    if (parts[0] === 'task' || parts[0] === 'notebook') return !!TASK_BY_ID[parts[1]];
+    if (parts[0] === 'sim') return true;
+    return false;
+  }
+
   // ---- Saved state: load with validation, never throw. ----
+  // Workstream D (2026-11-29): three new top-level buckets — playground,
+  // missions, interview — added ONLY as new keys. The existing keys
+  // (tasks, quizzes, knowledge, portfolio, simulator) are untouched, so
+  // saved progress carries over. Each new bucket is validated the same
+  // way: a stored object is kept, anything else falls back to {}.
   function emptyState() {
-    return { version: STATE_VERSION, tasks: {}, quizzes: {}, knowledge: {}, portfolio: {}, simulator: {} };
+    return { version: STATE_VERSION, tasks: {}, quizzes: {}, knowledge: {}, portfolio: {}, simulator: {}, notebook: {}, skills: {}, revision: { flash: { seen: {}, known: {} } }, playground: {}, missions: {}, interview: {} };
   }
 
   function load() {
@@ -118,6 +265,14 @@
     } catch (e) {
       return emptyState();
     }
+    return cleanState(parsed);
+  }
+
+  // Validate a parsed saved-state object — from local storage or an
+  // imported file — and return a clean state. Bad buckets fall back to
+  // defaults; it never throws and never resets the rest of the state.
+  // (Workstream E, 2026-11-29: load() and progress import share this.)
+  function cleanState(parsed) {
     // Reject non-object, array, or otherwise unusable saved values.
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
       return emptyState();
@@ -154,6 +309,58 @@
     if (parsed.simulator && typeof parsed.simulator === 'object' && !Array.isArray(parsed.simulator)) {
       Object.keys(parsed.simulator).forEach(function (id) {
         if (parsed.simulator[id] && typeof parsed.simulator[id] === 'object') state.simulator[id] = parsed.simulator[id];
+      });
+    }
+    // Workstream C buckets (2026-11-29). New top-level keys only — the
+    // existing buckets above are untouched, so saved progress carries
+    // over. Bad data falls back to defaults; it never throws and never
+    // resets the rest of the state.
+    if (parsed.notebook && typeof parsed.notebook === 'object' && !Array.isArray(parsed.notebook)) {
+      Object.keys(parsed.notebook).forEach(function (id) {
+        if (TASK_BY_ID[id]) {
+          var e = validNotebookEntry(parsed.notebook[id]);
+          if (e) state.notebook[id] = e;
+        }
+      });
+    }
+    if (parsed.skills && typeof parsed.skills === 'object' && !Array.isArray(parsed.skills)) {
+      Object.keys(parsed.skills).forEach(function (id) {
+        if (SKILL_BY_ID[id]) {
+          var s = validSkillEntry(parsed.skills[id]);
+          if (s) state.skills[id] = s;
+        }
+      });
+    }
+    if (parsed.revision && typeof parsed.revision === 'object' && !Array.isArray(parsed.revision)) {
+      var rev = { flash: { seen: {}, known: {} } };
+      var fl = parsed.revision.flash;
+      if (fl && typeof fl === 'object') {
+        ['seen', 'known'].forEach(function (k) {
+          if (fl[k] && typeof fl[k] === 'object' && !Array.isArray(fl[k])) {
+            Object.keys(fl[k]).forEach(function (id) { if (fl[k][id] === true) rev.flash[k][id] = true; });
+          }
+        });
+      }
+      state.revision = rev;
+    }
+    // Workstream D buckets (2026-11-29): playground exercise progress
+    // { exId: { solved, attempts, code } }, mission results
+    // { missionId: { completed, score, breakdown, dangerous, date } },
+    // interview confidence { qid: { confident } }. Same rule as above:
+    // keep stored objects, never let them affect lab progress.
+    if (parsed.playground && typeof parsed.playground === 'object' && !Array.isArray(parsed.playground)) {
+      Object.keys(parsed.playground).forEach(function (id) {
+        if (parsed.playground[id] && typeof parsed.playground[id] === 'object') state.playground[id] = parsed.playground[id];
+      });
+    }
+    if (parsed.missions && typeof parsed.missions === 'object' && !Array.isArray(parsed.missions)) {
+      Object.keys(parsed.missions).forEach(function (id) {
+        if (parsed.missions[id] && typeof parsed.missions[id] === 'object') state.missions[id] = parsed.missions[id];
+      });
+    }
+    if (parsed.interview && typeof parsed.interview === 'object' && !Array.isArray(parsed.interview)) {
+      Object.keys(parsed.interview).forEach(function (id) {
+        if (parsed.interview[id] && typeof parsed.interview[id] === 'object') state.interview[id] = parsed.interview[id];
       });
     }
     return state;
@@ -205,6 +412,10 @@
     var remainingEl = document.getElementById('tasksRemaining');
     if (remainingEl) remainingEl.textContent = String(remaining);
 
+    // Sidebar overview count (same numbers as the dashboard, no new data).
+    var sideOverview = document.getElementById('side-overview-count');
+    if (sideOverview) sideOverview.textContent = done + ' / ' + total;
+
     // Workshop complete only when every registry task is done.
     var workshopEl = document.getElementById('workshopComplete');
     if (workshopEl) workshopEl.hidden = !(total > 0 && done === total);
@@ -221,6 +432,11 @@
       if (badgeEl) {
         badgeEl.hidden = !(counts.total > 0 && counts.done === counts.total);
       }
+      // Sidebar completion indicator for this module (count + done dot).
+      var sideCountEl = document.getElementById('side-' + mod.id + '-count');
+      if (sideCountEl) sideCountEl.textContent = counts.done + ' / ' + counts.total;
+      var sideLink = document.querySelector('.sidebar-list a[data-section="' + mod.id + '"]');
+      if (sideLink) sideLink.classList.toggle('is-complete', counts.total > 0 && counts.done === counts.total);
     });
 
     // ---- Dashboard (Phase 6): everything derived from the registry. ----
@@ -234,6 +450,16 @@
       if (fillEl) fillEl.style.width = pctM + '%';
       var dashCountEl = document.getElementById('dash-' + mod.id + '-count');
       if (dashCountEl) dashCountEl.textContent = counts.done + ' / ' + counts.total + ' done';
+      // Dashboard module-card status label + state class (text + border,
+      // never colour alone). Same completion rule as the badges above.
+      var statusEl = document.getElementById('dash-' + mod.id + '-status');
+      var statusText = counts.done === 0 ? 'Not started' : (counts.done === counts.total ? '✓ Complete' : 'In progress');
+      if (statusEl) statusEl.textContent = statusText;
+      var cardEl = document.getElementById('dash-' + mod.id + '-card');
+      if (cardEl) {
+        cardEl.classList.toggle('is-complete', counts.total > 0 && counts.done === counts.total);
+        cardEl.classList.toggle('is-started', counts.done > 0 && counts.done < counts.total);
+      }
     });
 
     // Labs = all tasks in Modules 1-4 (labs plus module capstones).
@@ -328,10 +554,137 @@
   var resetBtn = document.getElementById('resetBtn');
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
-      if (window.confirm('Reset the workshop? This clears all checkboxes, assessment results, knowledge-check answers, simulator results and portfolio checklists saved in this browser.')) {
+      if (window.confirm('Reset the workshop? This clears all checkboxes, assessment results, knowledge-check answers, simulator results, portfolio checklists, lab notebook entries, skills matrix, revision and flashcard progress, playground exercises, mission results and interview-practice marks saved in this browser.')) {
         try { localStorage.removeItem(KEY); } catch (e) {}
         window.location.reload();
       }
+    });
+  }
+
+  /* === WORKSTREAM E (2026-11-29): progress export / import (brief Bug 4) ===
+     Export downloads the FULL state (all 11 buckets) as one JSON file.
+     Import validates with the same cleanState() load() uses: invalid JSON
+     or an unrecognised shape is rejected with a plain-language message and
+     the saved progress is left untouched; a valid import asks for explicit
+     confirmation before it overwrites anything, then reloads. */
+  var STATE_KEYS = ['tasks', 'quizzes', 'knowledge', 'portfolio', 'simulator', 'notebook', 'skills', 'revision', 'playground', 'missions', 'interview'];
+
+  function downloadJSON(data, filename) {
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function exportProgress() {
+    var today = new Date().toISOString().slice(0, 10);
+    var data = {
+      exported: new Date().toISOString(),
+      app: 'learn.ssmedia.ca workshop progress',
+      version: STATE_VERSION,
+      tasks: state.tasks || {},
+      quizzes: state.quizzes || {},
+      knowledge: state.knowledge || {},
+      portfolio: state.portfolio || {},
+      simulator: state.simulator || {},
+      notebook: state.notebook || {},
+      skills: state.skills || {},
+      revision: state.revision || { flash: { seen: {}, known: {} } },
+      playground: state.playground || {},
+      missions: state.missions || {},
+      interview: state.interview || {}
+    };
+    downloadJSON(data, 'dba-workshop-progress-' + today + '.json');
+    setImportStatus('Progress exported — check your downloads for dba-workshop-progress-' + today + '.json.', false);
+  }
+
+  function countTasksDone(st) {
+    var done = 0;
+    TASK_REGISTRY.forEach(function (t) { if (st.tasks && st.tasks[t.id] === true) done++; });
+    return done;
+  }
+
+  function setImportStatus(msg, isError) {
+    var el = document.getElementById('importStatus');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.toggle('is-error', !!isError);
+    el.classList.toggle('is-ok', !isError && !!msg);
+  }
+
+  // Validate a raw imported payload. Returns { ok: true, state } or
+  // { ok: false, error } with a plain-language reason. Never throws.
+  function validateImportedState(raw) {
+    var parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (e) {
+      return { ok: false, error: 'That is not valid JSON, so nothing was imported. Your current progress is unchanged.' };
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, error: 'That file is not a workshop progress file (it must be a JSON object). Nothing was imported.' };
+    }
+    var hasKnown = STATE_KEYS.some(function (k) { return Object.prototype.hasOwnProperty.call(parsed, k); });
+    if (!hasKnown) {
+      return { ok: false, error: 'This does not look like a workshop progress file — it has none of the expected sections (tasks, notebook, skills, playground, missions, …). Nothing was imported.' };
+    }
+    if (parsed.version !== undefined && typeof parsed.version !== 'number') {
+      return { ok: false, error: 'This file has an unrecognised version field. Nothing was imported.' };
+    }
+    return { ok: true, state: cleanState(parsed) };
+  }
+
+  function importProgress(raw) {
+    var res = validateImportedState(raw);
+    if (!res.ok) { setImportStatus(res.error, true); return; }
+    var curDone = countDone();
+    var impDone = countTasksDone(res.state);
+    var msg = 'Import this backup? It will replace your current progress (' + curDone + ' of 54 tasks done) with the imported progress (' + impDone + ' of 54 tasks done), including notebook, skills, playground, mission and interview data. This cannot be undone except by re-importing your own export.';
+    if (!window.confirm(msg)) {
+      setImportStatus('Import cancelled — your current progress is unchanged.', false);
+      return;
+    }
+    try {
+      localStorage.setItem(KEY, JSON.stringify(res.state));
+    } catch (e) {
+      setImportStatus('The backup is valid, but this browser could not save it (storage may be full or unavailable). Your current progress is unchanged.', true);
+      return;
+    }
+    window.location.reload();
+  }
+
+  var exportBtn = document.getElementById('exportBtn');
+  if (exportBtn) exportBtn.addEventListener('click', exportProgress);
+  var importFile = document.getElementById('importFile');
+  if (importFile) {
+    importFile.addEventListener('change', function () {
+      var f = importFile.files && importFile.files[0];
+      if (!f) return;
+      if (typeof FileReader === 'undefined') {
+        setImportStatus('This browser cannot read files. Use the "paste exported JSON" option below instead.', true);
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () { importProgress(String(reader.result || '')); };
+      reader.onerror = function () { setImportStatus('Could not read that file. Your current progress is unchanged.', true); };
+      reader.readAsText(f);
+      importFile.value = '';
+    });
+  }
+  var importTextBtn = document.getElementById('importTextBtn');
+  if (importTextBtn) {
+    importTextBtn.addEventListener('click', function () {
+      var ta = document.getElementById('importText');
+      var raw = ta ? ta.value : '';
+      if (!raw || !raw.trim()) {
+        setImportStatus('Paste the exported JSON into the box first — nothing was imported.', true);
+        return;
+      }
+      importProgress(raw);
     });
   }
 
@@ -487,6 +840,83 @@
   window.addEventListener('resize', revealSoon);
   setTimeout(revealInView, 600);
   setTimeout(revealInView, 2000);
+
+  // ---- UI refinement: sidebar navigation (drawer, collapse, active link). ----
+  // Mobile (<=1024px, same breakpoint as the CSS): the sidebar is a drawer
+  // opened from the top bar. Desktop: the collapse button hides the sidebar
+  // and the top-bar menu button brings it back. Active-section highlighting
+  // comes from the hash first, with an IntersectionObserver scroll-spy
+  // second; if the observer is unavailable the hash alone still works.
+  var shell = document.getElementById('appShell');
+  var sidebar = document.getElementById('sidebar');
+  var menuBtn = document.getElementById('menuBtn');
+  var backdrop = document.getElementById('sidebarBackdrop');
+  var collapseBtn = document.getElementById('sidebarCollapse');
+  function isMobileNav() { return window.innerWidth <= 1024; }
+  function closeDrawer() {
+    if (!shell) return;
+    shell.classList.remove('sidebar-open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'false');
+  }
+  function openDrawer() {
+    if (!shell) return;
+    shell.classList.add('sidebar-open');
+    if (menuBtn) menuBtn.setAttribute('aria-expanded', 'true');
+  }
+  if (menuBtn) {
+    menuBtn.addEventListener('click', function () {
+      if (isMobileNav()) {
+        if (shell && shell.classList.contains('sidebar-open')) closeDrawer(); else openDrawer();
+      } else if (shell) {
+        shell.classList.remove('sidebar-collapsed');
+      }
+    });
+  }
+  if (backdrop) backdrop.addEventListener('click', closeDrawer);
+  if (collapseBtn && shell) {
+    collapseBtn.addEventListener('click', function () {
+      shell.classList.add('sidebar-collapsed');
+      closeDrawer();
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeDrawer();
+  });
+  if (sidebar) {
+    sidebar.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        // Update the active link immediately: do not rely only on the
+        // hashchange event (it does not fire when re-clicking the section
+        // you are already on).
+        markActive(a.getAttribute('data-section'));
+        if (isMobileNav()) closeDrawer();
+      });
+    });
+  }
+  var sideLinks = sidebar ? sidebar.querySelectorAll('a[data-section]') : [];
+  function markActive(id) {
+    sideLinks.forEach(function (a) {
+      if (a.getAttribute('data-section') === id) a.setAttribute('aria-current', 'true');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  function activeFromHash() {
+    var id = (window.location.hash || '#overview').slice(1);
+    if (document.getElementById(id)) markActive(id);
+  }
+  window.addEventListener('hashchange', activeFromHash);
+  activeFromHash();
+  if ('IntersectionObserver' in window && sideLinks.length) {
+    var spy = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) markActive(entry.target.id);
+      });
+    }, { rootMargin: '-20% 0px -70% 0px' });
+    sideLinks.forEach(function (a) {
+      var sec = document.getElementById(a.getAttribute('data-section'));
+      if (sec) spy.observe(sec);
+    });
+  }
 
   // ---- Phase 7: interactive knowledge checks. ----
   // One entry per written knowledge-check block already on the page.
@@ -1369,7 +1799,7 @@
           whyWrong: [
             'DBMS_SCHEDULER runs jobs inside the database — that is its purpose. Cron is for host-level checks; the lesson assigns each scheduler its own side.',
             'This is backwards. The lesson says cron is for host-level checks and reports, and DBMS_SCHEDULER is for jobs that belong inside the database.',
-            '',
+            'This swaps the lesson’s assignment: cron is the host-level scheduler for host checks and reports, and DBMS_SCHEDULER is for jobs that belong inside the database. The lesson assigns each scheduler its own side — it does not put database jobs on cron.',
             'Running it by hand every night is not scheduling at all. The lesson’s point is that the schedule, the owner and the alerting on failure are part of the job.'
           ] }
       ]
@@ -1413,7 +1843,7 @@
           whyWrong: [
             'The database cannot open without a control file. The recovery starts NOMOUNT — the instance is started without mounting the database.',
             'The control file must be restored first: without it the database cannot be mounted, and without a mount there is no database to restore.',
-            '',
+            'The control file must be restored first: without it the database cannot be mounted, and without a mount there is no database to restore. Restoring the database does not restore the control file automatically.',
             'RMAN finds the autobackup on its own only when it knows the DBID — from a recovery catalog, or from the autobackup file name you give it. With no catalog and no DBID, it cannot.'
           ] },
         { q: 'The SPFILE is lost but the instance is still running. What is the best recovery?',
@@ -1492,8 +1922,8 @@
           why: 'The decision-tree lab defines the branches: planned maintenance means switchover; a primary lost or unrecoverable means failover. It also warns that choosing failover for planned work is unnecessary data-loss risk with a harder path back, and that a failover has no simple rollback — the old primary is reinstated as a standby afterwards.',
           whyWrong: [
             'Failover is for a lost primary, not for planned work. The lab says choosing failover for planned maintenance is unnecessary data-loss risk and a harder path back.',
-            'Roles are swapped by switchover (planned) or failover (unplanned), not by shutting both databases down and restarting them.',
             '',
+            'Roles are swapped by switchover (planned) or failover (unplanned), not by shutting both databases down and restarting them.',
             'Fast-Start Failover automates failover when the primary is gone and the observer triggers it. It does not perform a planned switchover.'
           ] },
         { q: 'Which protection mode requires redo to be written to at least one standby before the primary commits — and pauses commits until NET_TIMEOUT, then continues rather than shutting down, if no standby is available?',
@@ -2655,6 +3085,2175 @@
     if (s) s.textContent = done + ' of ' + total + ' portfolio items done.';
   }
 
+  /* === WORKSTREAM C (2026-11-29): Lab Notebook + Skills Matrix ===
+     Rendering and wiring. Everything here is new: it only reads the
+     existing TASK_REGISTRY / SIMULATOR / COMMANDS data and the new
+     notebook/skills/revision state keys. Existing render functions and
+     progress logic are untouched. */
+
+  function getNotebook(id) {
+    if (!state.notebook || typeof state.notebook !== 'object') state.notebook = {};
+    if (!state.notebook[id]) state.notebook[id] = defaultNotebookEntry();
+    return state.notebook[id];
+  }
+
+  function notebookHasContent(e) {
+    if (!e) return false;
+    if (e.status !== 'planned' || e.date || e.env || e.evidence) return true;
+    var hasText = false;
+    NOTEBOOK_FIELDS.forEach(function (f) { if (e[f.key]) hasText = true; });
+    if (hasText) return true;
+    var ticked = false;
+    NOTEBOOK_CHECKLIST.forEach(function (c) { if (e.checklist && e.checklist[c.key]) ticked = true; });
+    if (ticked) return true;
+    return !!(e.capstone && e.capstone.length);
+  }
+
+  function notebookStatusLabel(id) {
+    var found = null;
+    NOTEBOOK_STATUSES.forEach(function (s) { if (s.id === id) found = s.label; });
+    return found || id;
+  }
+
+  function updateNotebookSummary() {
+    var s = document.getElementById('notebook-summary');
+    if (!s) return;
+    var withNotes = 0, withEvidence = 0, verified = 0, active = 0;
+    TASK_REGISTRY.forEach(function (t) {
+      var e = state.notebook && state.notebook[t.id];
+      if (!e) return;
+      if (notebookHasContent(e)) withNotes++;
+      if (e.evidence) withEvidence++;
+      if (e.status === 'verified') verified++;
+      if (e.status !== 'planned') active++;
+    });
+    s.textContent = withNotes + ' of ' + TASK_REGISTRY.length + ' labs have notebook notes · ' + withEvidence + ' with evidence attached · ' + verified + ' verified · ' + active + ' started (not just planned).';
+  }
+
+  // The task-tick hint ("✓ task done" / "task not ticked yet") is read from
+  // state.tasks at render time; a delegated listener below keeps it fresh
+  // when a task checkbox changes without re-rendering the notebook.
+  function updateNotebookHints() {
+    document.querySelectorAll('[data-nb-hint]').forEach(function (span) {
+      var id = span.getAttribute('data-nb-hint');
+      var done = !!(state.tasks && state.tasks[id]);
+      span.textContent = done ? '✓ workshop task done' : 'workshop task not ticked yet';
+      span.className = done ? 'nb-lab-hint nb-hint-done' : 'nb-lab-hint';
+    });
+  }
+
+  function nbSavedStamp(det) {
+    var s = det.querySelector('.nb-saved');
+    if (s) s.textContent = 'Saved ' + new Date().toLocaleTimeString();
+  }
+
+  function nbStatusBadge(status) {
+    var b = el('span', 'nb-status nb-status-' + status, esc(notebookStatusLabel(status)));
+    return b;
+  }
+
+  function renderEvidence(det, t, e) {
+    var box = det.querySelector('.nb-evidence-preview');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!e.evidence) {
+      box.appendChild(el('p', 'hint', 'No evidence attached yet. Attach a screenshot or a log (200 KB or smaller). The file is stored in this browser only — it is never uploaded anywhere.'));
+      return;
+    }
+    var ev = e.evidence;
+    box.appendChild(el('p', null, '<strong>Attached:</strong> ' + esc(ev.name) + ' (' + Math.round(ev.size / 1024) + ' KB)'));
+    if (ev.type && ev.type.indexOf('image/') === 0) {
+      var img = document.createElement('img');
+      img.className = 'nb-evidence-img';
+      img.src = ev.dataUrl;
+      img.alt = 'Lab evidence: ' + ev.name;
+      box.appendChild(img);
+    } else {
+      var a = el('a', null, 'Download ' + esc(ev.name));
+      a.href = ev.dataUrl;
+      a.setAttribute('download', ev.name);
+      box.appendChild(a);
+    }
+    var rm = el('button', 'quiz-btn', 'Remove evidence');
+    rm.type = 'button';
+    rm.addEventListener('click', function () {
+      e.evidence = null;
+      save(state);
+      renderEvidence(det, t, e);
+      updateNotebookSummary();
+      var badge = det.querySelector('.nb-lab-ev');
+      if (badge) badge.parentNode.removeChild(badge);
+      nbSavedStamp(det);
+    });
+    box.appendChild(el('p', null, ''));
+    box.appendChild(rm);
+  }
+
+  function buildNotebookForm(t, e) {
+    var form = el('div', 'nb-form');
+    // Row 1: status, date, environment.
+    var row = el('div', 'nb-row');
+    var statusLab = el('label', 'nb-field', '<span class="nb-label">Status — set by you, never automatic</span>');
+    var statusSel = document.createElement('select');
+    statusSel.setAttribute('aria-label', 'Lab status for ' + t.label);
+    NOTEBOOK_STATUSES.forEach(function (s) {
+      var o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.label;
+      if (s.id === e.status) o.selected = true;
+      statusSel.appendChild(o);
+    });
+    statusSel.addEventListener('change', function () {
+      e.status = statusSel.value;
+      save(state);
+      var badge = document.getElementById('nb-badge-' + t.id);
+      if (badge) { badge.textContent = notebookStatusLabel(e.status); badge.className = 'nb-status nb-status-' + e.status; }
+      updateNotebookSummary();
+      nbSavedStamp(form.closest('details'));
+    });
+    statusLab.appendChild(statusSel);
+    row.appendChild(statusLab);
+    var dateLab = el('label', 'nb-field', '<span class="nb-label">Date performed</span>');
+    var dateIn = document.createElement('input');
+    dateIn.type = 'date';
+    dateIn.value = e.date || '';
+    dateIn.setAttribute('aria-label', 'Date performed for ' + t.label);
+    dateIn.addEventListener('change', function () { e.date = dateIn.value; save(state); nbSavedStamp(form.closest('details')); });
+    dateLab.appendChild(dateIn);
+    row.appendChild(dateLab);
+    var envLab = el('label', 'nb-field', '<span class="nb-label">Environment used</span>');
+    var envIn = document.createElement('input');
+    envIn.type = 'text';
+    envIn.value = e.env || '';
+    envIn.placeholder = 'e.g. Oracle 19c lab, RDS db.t3.micro, simulator';
+    envIn.setAttribute('aria-label', 'Environment used for ' + t.label);
+    envIn.addEventListener('change', function () { e.env = envIn.value; save(state); nbSavedStamp(form.closest('details')); });
+    envLab.appendChild(envIn);
+    row.appendChild(envLab);
+    form.appendChild(row);
+    // Free-text fields.
+    NOTEBOOK_FIELDS.forEach(function (f) {
+      var lab = el('label', 'nb-field', '<span class="nb-label">' + esc(f.label) + '</span>');
+      var ta = document.createElement('textarea');
+      ta.rows = f.rows;
+      ta.value = e[f.key] || '';
+      if (f.mono) ta.className = 'nb-mono';
+      ta.setAttribute('aria-label', f.label + ' for ' + t.label);
+      ta.addEventListener('change', function () { e[f.key] = ta.value; save(state); nbSavedStamp(form.closest('details')); });
+      lab.appendChild(ta);
+      form.appendChild(lab);
+    });
+    // Structured completion checklist.
+    var chkTitle = el('p', null, '<strong>Lab completion checklist</strong> — the same five steps for every lab.');
+    form.appendChild(chkTitle);
+    var chkList = el('ul', 'checklist nb-checklist');
+    NOTEBOOK_CHECKLIST.forEach(function (c) {
+      var li = document.createElement('li');
+      var lab = document.createElement('label');
+      var box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = !!(e.checklist && e.checklist[c.key]);
+      box.addEventListener('change', function () {
+        e.checklist[c.key] = box.checked;
+        save(state);
+        nbSavedStamp(form.closest('details'));
+      });
+      lab.appendChild(box);
+      lab.appendChild(document.createTextNode(' ' + c.label));
+      li.appendChild(lab);
+      chkList.appendChild(li);
+    });
+    form.appendChild(chkList);
+    // Capstone links.
+    form.appendChild(el('p', null, '<strong>Linked capstone deliverables</strong> — which capstone work does this lab evidence feed?'));
+    var capWrap = el('div', 'nb-capstone');
+    var capSel = document.createElement('select');
+    capSel.setAttribute('aria-label', 'Add a linked capstone deliverable for ' + t.label);
+    var capChips = el('div', 'nb-chips');
+    function renderCapChips() {
+      capChips.innerHTML = '';
+      capSel.innerHTML = '';
+      var placeholder = document.createElement('option');
+      placeholder.value = '';
+      placeholder.textContent = 'Choose a capstone deliverable…';
+      capSel.appendChild(placeholder);
+      CAPSTONE_TASKS.forEach(function (ct) {
+        if (e.capstone.indexOf(ct.id) !== -1) return;
+        var o = document.createElement('option');
+        o.value = ct.id;
+        o.textContent = MODULE_TITLES[ct.module] + ': ' + ct.label;
+        capSel.appendChild(o);
+      });
+      e.capstone.forEach(function (id) {
+        var task = TASK_BY_ID[id];
+        if (!task) return;
+        var chip = el('span', 'nb-chip', esc(task.label));
+        var x = el('button', 'nb-chip-x', '×');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Remove link to ' + task.label);
+        x.addEventListener('click', function () {
+          e.capstone = e.capstone.filter(function (c) { return c !== id; });
+          save(state);
+          renderCapChips();
+          nbSavedStamp(form.closest('details'));
+        });
+        chip.appendChild(x);
+        capChips.appendChild(chip);
+      });
+    }
+    var capAdd = el('button', 'quiz-btn', 'Link deliverable');
+    capAdd.type = 'button';
+    capAdd.addEventListener('click', function () {
+      if (!capSel.value) return;
+      e.capstone.push(capSel.value);
+      save(state);
+      renderCapChips();
+      nbSavedStamp(form.closest('details'));
+    });
+    renderCapChips();
+    capWrap.appendChild(capSel);
+    capWrap.appendChild(capAdd);
+    capWrap.appendChild(capChips);
+    form.appendChild(capWrap);
+    // Evidence.
+    form.appendChild(el('p', null, '<strong>Evidence</strong> — a screenshot or log from this lab run. Stored in this browser only, never uploaded.'));
+    var evBox = el('div', 'nb-evidence');
+    var fileIn = document.createElement('input');
+    fileIn.type = 'file';
+    fileIn.accept = 'image/*,.txt,.log';
+    fileIn.setAttribute('aria-label', 'Attach evidence for ' + t.label);
+    var evErr = el('p', 'nb-error', '');
+    evErr.setAttribute('aria-live', 'polite');
+    fileIn.addEventListener('change', function () {
+      var f = fileIn.files && fileIn.files[0];
+      if (!f) return;
+      var okType = f.type.indexOf('image/') === 0 || f.type === 'text/plain' || /\.txt$/i.test(f.name) || /\.log$/i.test(f.name);
+      if (!okType) {
+        evErr.textContent = 'That file type is not kept as evidence — attach an image, a .txt or a .log file.';
+        fileIn.value = '';
+        return;
+      }
+      if (f.size > 200 * 1024) {
+        evErr.textContent = 'That file is ' + Math.round(f.size / 1024) + ' KB — evidence must be 200 KB or smaller. Take a smaller screenshot, or paste the text into the output field instead.';
+        fileIn.value = '';
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function () {
+        e.evidence = { name: f.name, type: f.type || 'text/plain', size: f.size, dataUrl: String(reader.result) };
+        save(state);
+        renderEvidence(form.closest('details'), t, e);
+        updateNotebookSummary();
+        var det = form.closest('details');
+        var head = det.querySelector('summary');
+        if (head && !head.querySelector('.nb-lab-ev')) head.appendChild(el('span', 'nb-lab-ev', 'Evidence attached'));
+        evErr.textContent = '';
+        fileIn.value = '';
+        nbSavedStamp(det);
+      };
+      reader.onerror = function () { evErr.textContent = 'That file could not be read. Try a different file.'; fileIn.value = ''; };
+      reader.readAsDataURL(f);
+    });
+    evBox.appendChild(fileIn);
+    evBox.appendChild(evErr);
+    var preview = el('div', 'nb-evidence-preview');
+    evBox.appendChild(preview);
+    form.appendChild(evBox);
+    form.appendChild(el('p', 'nb-saved hint', 'Changes save when you leave a field.'));
+    // Render the evidence preview now that the form is built.
+    renderEvidence(form, t, e);
+    return form;
+  }
+
+  function applyNotebookFilter() {
+    var statusF = document.getElementById('notebook-filter-status');
+    var textF = document.getElementById('notebook-filter-text');
+    var list = document.getElementById('notebook-list');
+    if (!list) return;
+    var wantStatus = statusF ? statusF.value : 'all';
+    var wantText = textF ? textF.value.trim().toLowerCase() : '';
+    var currentH3 = null;
+    var h3Visible = false;
+    Array.prototype.slice.call(list.children).forEach(function (node) {
+      if (node.tagName === 'H3') {
+        if (currentH3) currentH3.style.display = h3Visible ? '' : 'none';
+        currentH3 = node;
+        h3Visible = false;
+        return;
+      }
+      if (node.tagName !== 'DETAILS') return;
+      var id = node.id.replace(/^nb-/, '');
+      var e = state.notebook && state.notebook[id];
+      var label = (TASK_BY_ID[id] && TASK_BY_ID[id].label || '').toLowerCase();
+      var ok = (wantStatus === 'all' || (e && e.status === wantStatus)) &&
+               (!wantText || label.indexOf(wantText) !== -1);
+      node.style.display = ok ? '' : 'none';
+      if (ok) h3Visible = true;
+    });
+    if (currentH3) currentH3.style.display = h3Visible ? '' : 'none';
+  }
+
+  function renderNotebook() {
+    var list = document.getElementById('notebook-list');
+    if (!list) return;
+    list.innerHTML = '';
+    MODULES.forEach(function (mod) {
+      list.appendChild(el('h3', null, esc(MODULE_TITLES[mod.id])));
+      TASK_REGISTRY.forEach(function (t) {
+        if (t.module !== mod.id) return;
+        var e = getNotebook(t.id);
+        var det = el('details', 'nb-lab');
+        det.id = 'nb-' + t.id;
+        var sum = el('summary', 'nb-lab-head');
+        var badge = nbStatusBadge(e.status);
+        badge.id = 'nb-badge-' + t.id;
+        sum.appendChild(badge);
+        sum.appendChild(el('span', 'nb-lab-name', esc(t.label)));
+        var hint = el('span', 'nb-lab-hint', '');
+        hint.setAttribute('data-nb-hint', t.id);
+        sum.appendChild(hint);
+        if (e.evidence) sum.appendChild(el('span', 'nb-lab-ev', 'Evidence attached'));
+        det.appendChild(sum);
+        det.appendChild(buildNotebookForm(t, e));
+        list.appendChild(det);
+      });
+    });
+    updateNotebookHints();
+    updateNotebookSummary();
+  }
+
+  /* === WORKSTREAM C: Cloud DBA Skills Matrix === */
+  function getSkill(id) {
+    if (!state.skills || typeof state.skills !== 'object') state.skills = {};
+    if (!state.skills[id]) state.skills[id] = { status: 'not-started', links: [] };
+    return state.skills[id];
+  }
+
+  function skillLinkLabel(ref) {
+    var parts = ref.split(':');
+    if (parts.length !== 2) return ref;
+    if (parts[0] === 'task') {
+      var t = TASK_BY_ID[parts[1]];
+      return t ? 'Lab: ' + t.label : 'Unknown lab';
+    }
+    if (parts[0] === 'notebook') {
+      var t2 = TASK_BY_ID[parts[1]];
+      return t2 ? 'Notebook: ' + t2.label : 'Unknown notebook entry';
+    }
+    if (parts[0] === 'sim') {
+      var found = null;
+      SIMULATOR.forEach(function (sc) { if (sc.id === parts[1]) found = sc; });
+      if (found) return 'Simulator: ' + found.title;
+      // Workstream E (2026-11-29): a sim: ref can also be a Mission Center
+      // scenario (Workstream D's MISSIONS array) — resolve those too.
+      var mFound = null;
+      if (typeof MISSIONS !== 'undefined') MISSIONS.forEach(function (m) { if (m.id === parts[1]) mFound = m; });
+      return mFound ? 'Mission: ' + mFound.title : 'Unknown scenario';
+    }
+    return ref;
+  }
+
+  function skillStatusLabel(id) {
+    var found = null;
+    SKILL_STATUSES.forEach(function (s) { if (s.id === id) found = s.label; });
+    return found || id;
+  }
+
+  function updateSkillsSummary() {
+    var s = document.getElementById('skills-summary');
+    var bar = document.getElementById('skills-bar');
+    if (!s) return;
+    var counts = {};
+    SKILL_STATUSES.forEach(function (st) { counts[st.id] = 0; });
+    SKILLS.forEach(function (sk) {
+      var entry = state.skills && state.skills[sk.id];
+      counts[entry && SKILL_STATUS_IDS[entry.status] ? entry.status : 'not-started']++;
+    });
+    s.textContent = SKILL_STATUSES.map(function (st) { return counts[st.id] + ' ' + st.label; }).join(' · ') + ' — ' + SKILLS.length + ' skills. A skill is Demonstrated only when you set it; finishing a lesson never changes this.';
+    if (bar) {
+      bar.innerHTML = '';
+      SKILL_STATUSES.forEach(function (st) {
+        var seg = el('span', 'skills-bar-seg skills-bar-' + st.id, '');
+        seg.style.width = (counts[st.id] / SKILLS.length * 100) + '%';
+        seg.title = st.label + ': ' + counts[st.id];
+        seg.setAttribute('aria-label', st.label + ': ' + counts[st.id] + ' of ' + SKILLS.length);
+        bar.appendChild(seg);
+      });
+    }
+  }
+
+  function renderSkillsMatrix() {
+    var list = document.getElementById('skills-list');
+    if (!list) return;
+    list.innerHTML = '';
+    SKILLS.forEach(function (sk) {
+      var entry = getSkill(sk.id);
+      var card = el('article', 'skill-card');
+      card.appendChild(el('h3', null, esc(sk.name)));
+      card.appendChild(el('p', 'skill-blurb', esc(sk.blurb)));
+      // Status select.
+      var statusLab = el('label', 'skill-status-lab', '<span class="nb-label">Your status — set by you</span>');
+      var statusSel = document.createElement('select');
+      statusSel.setAttribute('aria-label', 'Status for ' + sk.name);
+      SKILL_STATUSES.forEach(function (st) {
+        var o = document.createElement('option');
+        o.value = st.id;
+        o.textContent = st.label;
+        if (st.id === entry.status) o.selected = true;
+        statusSel.appendChild(o);
+      });
+      statusSel.addEventListener('change', function () {
+        entry.status = statusSel.value;
+        save(state);
+        updateSkillsSummary();
+      });
+      statusLab.appendChild(statusSel);
+      card.appendChild(statusLab);
+      // Suggested links.
+      var sugg = el('p', 'skill-suggested', '<strong>Workshop work that practises this:</strong> ');
+      sk.suggested.forEach(function (taskId) {
+        var t = TASK_BY_ID[taskId];
+        if (!t) return;
+        var b = el('button', 'skill-suggest-btn', '+ ' + esc(t.label));
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          var ref = 'task:' + taskId;
+          if (entry.links.indexOf(ref) === -1) {
+            entry.links.push(ref);
+            save(state);
+            renderSkillLinks(card, sk, entry);
+          }
+        });
+        sugg.appendChild(b);
+      });
+      card.appendChild(sugg);
+      // Linked items: chips + add select.
+      var linksWrap = el('div', 'skill-links');
+      linksWrap.appendChild(el('p', null, '<strong>Linked lessons, labs and evidence</strong>'));
+      var chips = el('div', 'nb-chips');
+      var addSel = document.createElement('select');
+      addSel.setAttribute('aria-label', 'Add a linked item for ' + sk.name);
+      var addBtn = el('button', 'quiz-btn', 'Link item');
+      addBtn.type = 'button';
+      addBtn.addEventListener('click', function () {
+        if (!addSel.value) return;
+        entry.links.push(addSel.value);
+        save(state);
+        renderSkillLinks(card, sk, entry);
+      });
+      linksWrap.appendChild(addSel);
+      linksWrap.appendChild(addBtn);
+      linksWrap.appendChild(chips);
+      card.appendChild(linksWrap);
+      card._skillChips = chips;
+      card._skillAddSel = addSel;
+      renderSkillLinks(card, sk, entry);
+      list.appendChild(card);
+    });
+    updateSkillsSummary();
+  }
+
+  function renderSkillLinks(card, sk, entry) {
+    var chips = card._skillChips;
+    var addSel = card._skillAddSel;
+    if (!chips || !addSel) return;
+    chips.innerHTML = '';
+    entry.links.forEach(function (ref) {
+      var chip = el('span', 'nb-chip', esc(skillLinkLabel(ref)));
+      var x = el('button', 'nb-chip-x', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Remove link ' + skillLinkLabel(ref));
+      x.addEventListener('click', function () {
+        entry.links = entry.links.filter(function (r) { return r !== ref; });
+        save(state);
+        renderSkillLinks(card, sk, entry);
+      });
+      chip.appendChild(x);
+      chips.appendChild(chip);
+    });
+    addSel.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = 'Choose a lesson, lab or scenario…';
+    addSel.appendChild(placeholder);
+    function addGroup(label, refs) {
+      var g = document.createElement('optgroup');
+      g.label = label;
+      refs.forEach(function (ref) {
+        if (entry.links.indexOf(ref) !== -1) return;
+        var o = document.createElement('option');
+        o.value = ref;
+        o.textContent = skillLinkLabel(ref);
+        g.appendChild(o);
+      });
+      if (g.children.length) addSel.appendChild(g);
+    }
+    addGroup('Workshop labs', TASK_REGISTRY.map(function (t) { return 'task:' + t.id; }));
+    addGroup('Notebook entries', TASK_REGISTRY.map(function (t) { return 'notebook:' + t.id; }));
+    addGroup('Incident simulator', SIMULATOR.map(function (sc) { return 'sim:' + sc.id; }));
+    // Workstream E (2026-11-29): Mission Center scenarios are linkable too.
+    if (typeof MISSIONS !== 'undefined') addGroup('Mission Center', MISSIONS.map(function (m) { return 'sim:' + m.id; }));
+  }
+
+  /* === WORKSTREAM C: Revision hub ===
+     Weak-topic identification, review-incorrect mode and flashcards.
+     Everything here is DERIVED from existing answers (state.knowledge and
+     state.quizzes) — no new answer data is stored except flashcard
+     seen/known marks in state.revision.flash. Explanations shown here are
+     the existing per-question `why` / `whyWrong` texts, audited complete
+     2026-11-29 (49 KC MCQs + 20 assessment questions, 3 empty slots
+     filled: kc-m4-automation Q3, module-1 Q2, module-2 Q2). */
+
+  function computeWeakTopics() {
+    var topics = [];
+    KNOWLEDGE_CHECKS.forEach(function (c) {
+      var saved = (state.knowledge && state.knowledge[c.id]) || {};
+      var wrong = [], correctList = [], total = 0;
+      c.questions.forEach(function (q, qi) {
+        if (q.type !== 'mcq') return;
+        total++;
+        var s = saved[String(qi)];
+        if (s === undefined || s === null) return;
+        if (s !== q.correct) wrong.push({ qi: qi, q: q, chosen: s });
+        else correctList.push({ qi: qi, q: q, chosen: s });
+      });
+      if (wrong.length) topics.push({ kind: 'kc', id: c.id, title: c.lessonLabel, lesson: c.lesson, wrong: wrong, correctList: correctList, total: total });
+      else if (correctList.length) topics.push({ kind: 'kc', id: c.id, title: c.lessonLabel, lesson: c.lesson, wrong: [], correctList: correctList, total: total, clean: true });
+    });
+    ASSESSMENTS.forEach(function (a) {
+      var r = state.quizzes && state.quizzes[a.module];
+      if (!validQuizResult(r)) return;
+      var wrong = [], correctList = [];
+      a.questions.forEach(function (q, qi) {
+        var chosen = r.answers[String(qi)];
+        if (chosen === undefined || chosen === null) return;
+        if (chosen !== q.correct) wrong.push({ qi: qi, q: q, chosen: chosen });
+        else correctList.push({ qi: qi, q: q, chosen: chosen });
+      });
+      if (wrong.length) topics.push({ kind: 'assessment', id: a.module, title: a.title, lesson: a.lesson, wrong: wrong, correctList: correctList, total: a.questions.length });
+      else if (correctList.length) topics.push({ kind: 'assessment', id: a.module, title: a.title, lesson: a.lesson, wrong: [], correctList: correctList, total: a.questions.length, clean: true });
+    });
+    return topics;
+  }
+
+  // Review-incorrect: forget one saved knowledge-check answer so the
+  // learner can retry it. This only touches that one answer; it does not
+  // reset anything else. The question is restored in place (radio
+  // unchecked, feedback hidden) without re-rendering the whole check.
+  function clearKcAnswer(checkId, qi) {
+    if (state.knowledge && state.knowledge[checkId]) {
+      delete state.knowledge[checkId][String(qi)];
+      if (Object.keys(state.knowledge[checkId]).length === 0) delete state.knowledge[checkId];
+    }
+    save(state);
+    var box = document.querySelector('[data-kc="' + checkId + '"]');
+    if (box) {
+      var fs = box.querySelector('fieldset[data-q="' + qi + '"]');
+      if (fs) {
+        fs.querySelectorAll('input[type="radio"]').forEach(function (r) { r.checked = false; });
+        var fb = fs.querySelector('.quiz-feedback');
+        if (fb) { fb.hidden = true; fb.innerHTML = ''; }
+      }
+      var check = null;
+      KNOWLEDGE_CHECKS.forEach(function (c) { if (c.id === checkId) check = c; });
+      if (check) updateKcProgress(box, check);
+    }
+    updateAssessmentDashboard();
+    renderRevision();
+  }
+
+  function weakTopicCard(topic, showCorrect) {
+    var card = el('article', 'rev-topic');
+    var head = topic.wrong.length
+      ? '<strong>' + topic.wrong.length + ' of ' + topic.total + ' wrong</strong> — ' + esc(topic.title)
+      : '<strong>All correct</strong> (' + topic.total + ' answered) — ' + esc(topic.title);
+    card.appendChild(el('h3', null, head));
+    card.appendChild(el('p', null, 'Recommendation: re-read <a href="' + topic.lesson + '">' + esc(topic.title) + '</a> and re-run the linked lab, then retry the questions below.'));
+    var list = el('div', 'rev-questions');
+    var shown = topic.wrong.slice();
+    if (showCorrect) shown = shown.concat(topic.correctList);
+    shown.forEach(function (item) {
+      var isWrong = item.q.correct !== item.chosen;
+      var div = el('div', 'rev-q' + (isWrong ? ' rev-q-wrong' : ' rev-q-right'));
+      div.appendChild(el('p', null, '<strong>' + (isWrong ? 'Incorrect' : 'Correct') + ':</strong> ' + esc(item.q.q)));
+      div.appendChild(el('p', null, '<strong>Your answer:</strong> ' + esc(item.q.options[item.chosen])));
+      if (isWrong) div.appendChild(el('p', null, '<strong>Correct answer:</strong> ' + esc(item.q.options[item.q.correct])));
+      div.innerHTML += kcFeedbackHTML({ lesson: topic.lesson, lessonLabel: topic.title }, item.q, item.chosen);
+      if (isWrong && topic.kind === 'kc') {
+        var retry = el('button', 'quiz-btn', 'Clear this answer & retry');
+        retry.type = 'button';
+        retry.addEventListener('click', function () { clearKcAnswer(topic.id, item.qi); });
+        div.appendChild(retry);
+      }
+      if (isWrong && topic.kind === 'assessment') {
+        div.appendChild(el('p', null, '<a href="' + topic.lesson + '">Retake the ' + esc(topic.title) + '</a> — the assessment box is in that module section.'));
+      }
+      list.appendChild(div);
+    });
+    card.appendChild(list);
+    return card;
+  }
+
+  // ---- Flashcards (brief §10) ----
+  // Built ONLY from existing content: the 32-entry command reference and
+  // the 27-term glossary. No new entries invented. Order is a seeded
+  // shuffle: the same order all day (seed = today's date), reshuffled on
+  // demand with the Shuffle button.
+  var flashDeck = null;
+  var flashFilter = 'all';
+  var flashIndex = 0;
+  var flashFlipped = false;
+
+  function buildFlashDeck() {
+    if (flashDeck) return flashDeck;
+    var deck = [];
+    COMMANDS.forEach(function (c, i) {
+      deck.push({
+        id: 'cmd:' + i, kind: 'Command', front: c.name, frontSub: c.env + ' · ' + c.module,
+        backHtml: '<p><strong>Syntax</strong></p><pre class="flash-code">' + esc(c.syntax) + '</pre>' +
+          '<p>' + esc(c.purpose) + '</p>' +
+          '<p><strong>Expected:</strong> ' + esc(c.expected) + '</p>' +
+          '<p><strong>Common error:</strong> ' + esc(c.errors) + '</p>'
+      });
+    });
+    document.querySelectorAll('.glossary-list dt').forEach(function (dt, i) {
+      var dd = dt.nextElementSibling;
+      deck.push({
+        id: 'glo:' + i, kind: 'Concept', front: dt.textContent.trim(), frontSub: 'Glossary',
+        backHtml: dd ? dd.innerHTML : ''
+      });
+    });
+    flashDeck = seededShuffle(deck, flashDaySeed());
+    return flashDeck;
+  }
+
+  function flashDaySeed() {
+    var d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  }
+
+  function seededShuffle(arr, seed) {
+    var a = arr.slice();
+    var s = seed >>> 0;
+    function rnd() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function flashFilteredDeck() {
+    var deck = buildFlashDeck();
+    if (flashFilter === 'commands') return deck.filter(function (c) { return c.kind === 'Command'; });
+    if (flashFilter === 'glossary') return deck.filter(function (c) { return c.kind === 'Concept'; });
+    if (flashFilter === 'needs-review') return deck.filter(function (c) { return !(state.revision && state.revision.flash && state.revision.flash.known && state.revision.flash.known[c.id]); });
+    return deck;
+  }
+
+  function flashEnsure() {
+    if (!state.revision) state.revision = { flash: { seen: {}, known: {} } };
+    if (!state.revision.flash) state.revision.flash = { seen: {}, known: {} };
+    if (!state.revision.flash.seen) state.revision.flash.seen = {};
+    if (!state.revision.flash.known) state.revision.flash.known = {};
+  }
+
+  // Viewing a card marks it seen. It never un-marks "known": that only
+  // happens when the learner presses "Still learning".
+  function flashMarkSeen(id) {
+    flashEnsure();
+    if (!state.revision.flash.seen[id]) {
+      state.revision.flash.seen[id] = true;
+      save(state);
+    }
+  }
+
+  function flashMark(id, known) {
+    flashEnsure();
+    state.revision.flash.seen[id] = true;
+    if (known) state.revision.flash.known[id] = true;
+    else delete state.revision.flash.known[id];
+    save(state);
+  }
+
+  function updateFlashCard() {
+    var deck = flashFilteredDeck();
+    var cardEl = document.getElementById('flash-card');
+    var prog = document.getElementById('flash-progress');
+    if (!cardEl) return;
+    if (!deck.length) {
+      cardEl.innerHTML = '<p class="flash-front">No cards match this filter. Try “All cards”.</p>';
+      if (prog) prog.textContent = '';
+      return;
+    }
+    if (flashIndex >= deck.length) flashIndex = 0;
+    var card = deck[flashIndex];
+    flashMarkSeen(card.id);
+    var seen = 0, known = 0;
+    buildFlashDeck().forEach(function (c) {
+      if (state.revision.flash.seen[c.id]) seen++;
+      if (state.revision.flash.known[c.id]) known++;
+    });
+    cardEl.classList.toggle('flash-flipped', flashFlipped);
+    cardEl.innerHTML =
+      '<p class="flash-kind">' + esc(card.kind) + ' · card ' + (flashIndex + 1) + ' of ' + deck.length + '</p>' +
+      '<p class="flash-front">' + esc(card.front) + '</p>' +
+      '<p class="flash-sub">' + esc(card.frontSub) + '</p>' +
+      '<div class="flash-back">' + card.backHtml + '</div>' +
+      '<p class="hint">' + (flashFlipped ? 'Answer shown — flip back to the question.' : 'Tap the card or Flip to reveal the answer.') + '</p>';
+    if (prog) prog.textContent = 'Seen ' + seen + ' of ' + buildFlashDeck().length + ' cards · ' + known + ' marked known.';
+  }
+
+  function renderRevision() {
+    var weakBox = document.getElementById('revision-weak');
+    if (weakBox) {
+      weakBox.innerHTML = '';
+      var showCorrect = false;
+      var toggle = document.getElementById('revision-show-correct');
+      if (toggle) showCorrect = toggle.checked;
+      var topics = computeWeakTopics();
+      var weak = topics.filter(function (t) { return t.wrong.length > 0; });
+      if (!weak.length) {
+        weakBox.appendChild(el('p', null, 'No incorrect answers yet. Answer a knowledge check or submit a module assessment and this hub will show the topics to revise, with the explanations and a retry for each question.'));
+      } else {
+        var worst = weak.slice().sort(function (a, b) { return b.wrong.length - a.wrong.length; })[0];
+        weakBox.appendChild(el('p', null, '<strong>Start here:</strong> ' + esc(worst.title) + ' — ' + worst.wrong.length + ' incorrect. ' + weak.length + ' topic' + (weak.length === 1 ? '' : 's') + ' need' + (weak.length === 1 ? 's' : '') + ' revision.'));
+        weak.forEach(function (t) { weakBox.appendChild(weakTopicCard(t, showCorrect)); });
+        if (showCorrect) {
+          topics.filter(function (t) { return t.clean; }).forEach(function (t) { weakBox.appendChild(weakTopicCard(t, true)); });
+        }
+      }
+    }
+    updateFlashCard();
+  }
+
+  // ---- Workstream C export / print ----
+  function exportLearningJSON() {
+    var data = {
+      exported: new Date().toISOString(),
+      app: 'learn.ssmedia.ca lab notebook + skills matrix',
+      notebook: state.notebook || {},
+      skills: state.skills || {},
+      revision: state.revision || { flash: { seen: {}, known: {} } }
+    };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'lab-notebook-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  function printNotebook() {
+    if (typeof window.print !== 'function') return;
+    // Closed <details> do not print their contents, so open every entry
+    // first; the print stylesheet hides everything but the notebook.
+    document.querySelectorAll('#notebook-list details').forEach(function (d) { d.open = true; });
+    window.print();
+  }
+
+  function initWorkstreamC() {
+    renderNotebook();
+    renderSkillsMatrix();
+    renderRevision();
+    var statusF = document.getElementById('notebook-filter-status');
+    var textF = document.getElementById('notebook-filter-text');
+    if (statusF) statusF.addEventListener('change', applyNotebookFilter);
+    if (textF) textF.addEventListener('input', applyNotebookFilter);
+    var expBtn = document.getElementById('notebook-export');
+    if (expBtn) expBtn.addEventListener('click', exportLearningJSON);
+    var printBtn = document.getElementById('notebook-print');
+    if (printBtn) printBtn.addEventListener('click', printNotebook);
+    var refreshBtn = document.getElementById('revision-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', function () { renderRevision(); });
+    var showCorrect = document.getElementById('revision-show-correct');
+    if (showCorrect) showCorrect.addEventListener('change', function () { renderRevision(); });
+    // Flashcards controls.
+    var flipBtn = document.getElementById('flash-flip');
+    if (flipBtn) flipBtn.addEventListener('click', function () { flashFlipped = !flashFlipped; updateFlashCard(); });
+    var cardEl = document.getElementById('flash-card');
+    if (cardEl) {
+      cardEl.addEventListener('click', function () { flashFlipped = !flashFlipped; updateFlashCard(); });
+      cardEl.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flashFlipped = !flashFlipped; updateFlashCard(); }
+      });
+    }
+    var prevBtn = document.getElementById('flash-prev');
+    if (prevBtn) prevBtn.addEventListener('click', function () {
+      var deck = flashFilteredDeck();
+      if (!deck.length) return;
+      flashIndex = (flashIndex - 1 + deck.length) % deck.length;
+      flashFlipped = false;
+      updateFlashCard();
+    });
+    var nextBtn = document.getElementById('flash-next');
+    if (nextBtn) nextBtn.addEventListener('click', function () {
+      var deck = flashFilteredDeck();
+      if (!deck.length) return;
+      flashIndex = (flashIndex + 1) % deck.length;
+      flashFlipped = false;
+      updateFlashCard();
+    });
+    var knownBtn = document.getElementById('flash-known');
+    if (knownBtn) knownBtn.addEventListener('click', function () {
+      var deck = flashFilteredDeck();
+      if (!deck.length) return;
+      flashMark(deck[flashIndex].id, true);
+      flashIndex = (flashIndex + 1) % deck.length;
+      flashFlipped = false;
+      updateFlashCard();
+    });
+    var unknownBtn = document.getElementById('flash-unknown');
+    if (unknownBtn) unknownBtn.addEventListener('click', function () {
+      var deck = flashFilteredDeck();
+      if (!deck.length) return;
+      flashMark(deck[flashIndex].id, false);
+      updateFlashCard();
+    });
+    var shuffleBtn = document.getElementById('flash-shuffle');
+    if (shuffleBtn) shuffleBtn.addEventListener('click', function () {
+      flashDeck = seededShuffle(buildFlashDeck(), (Date.now() % 100000) + 1);
+      flashIndex = 0;
+      flashFlipped = false;
+      updateFlashCard();
+    });
+    var filterSel = document.getElementById('flash-filter');
+    if (filterSel) filterSel.addEventListener('change', function () {
+      flashFilter = filterSel.value;
+      flashIndex = 0;
+      flashFlipped = false;
+      updateFlashCard();
+    });
+    // Keep notebook task hints fresh when a workshop checkbox changes.
+    document.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (t && t.matches && t.matches('input[type="checkbox"][data-task]')) updateNotebookHints();
+    });
+    // Refresh the revision hub when the learner navigates to it, so it
+    // reflects answers given since the page loaded.
+    window.addEventListener('hashchange', function () {
+      if (window.location.hash === '#revision') renderRevision();
+    });
+  }
+  // ==========================================================================
+  // === WORKSTREAM D — SQL / RMAN PLAYGROUND (2026-11-29) ===
+  // Simulated only: there is no database behind this page. pgExecute() is
+  // the single execution adapter — it matches the learner's text against
+  // the preloaded exercises and returns the lesson's own expected output,
+  // labelled as simulated. A real Oracle connection would replace that
+  // one function's body; nothing else here talks to a database.
+  // Every command and expected output below comes from the lessons or the
+  // command reference already on this page. No credentials exist or are
+  // used. State lives in state.playground (new top-level key only):
+  // { exId: { solved, attempts, code } }.
+  // ==========================================================================
+
+  var PG_EXAMPLES = [
+    { id: 'ex-fra', lang: 'SQL', title: 'FRA usage — v$recovery_file_dest',
+      code: "SELECT name, space_limit, space_used, space_reclaimable, number_of_files\nFROM v$recovery_file_dest;",
+      note: 'Module 1, FRA management. The daily FRA check: space used against space limit.' },
+    { id: 'ex-list-backup', lang: 'RMAN', title: 'List backups — LIST BACKUP SUMMARY',
+      code: 'LIST BACKUP SUMMARY;',
+      note: 'Module 1, full-backup lab. Shows each backup with its completion time.' },
+    { id: 'ex-report-obsolete', lang: 'RMAN', title: 'List obsolete backups — REPORT OBSOLETE',
+      code: 'REPORT OBSOLETE;',
+      note: 'Module 1, FRA management. Retention decides which backups RMAN keeps; the rest are obsolete.' },
+    { id: 'ex-dg-lag', lang: 'SQL', title: 'Data Guard lag — v$dataguard_stats',
+      code: 'SELECT * FROM v$dataguard_stats;',
+      note: 'Module 2, lag-diagnosis lab. Transport lag is redo not yet shipped; apply lag is redo shipped but not yet applied.' },
+    { id: 'ex-blocking', lang: 'SQL', title: 'Blocking sessions — v$session',
+      code: "SELECT sid, serial#, blocking_session, event, seconds_in_wait\nFROM v$session WHERE blocking_session IS NOT NULL;",
+      note: 'Module 4, wait events. A session with a non-null blocking_session is waiting; follow the chain to the head blocker.' },
+    { id: 'ex-tablespace', lang: 'SQL', title: 'Tablespace free space — dba_data_files vs dba_free_space',
+      code: "SELECT tablespace_name, SUM(bytes) total_bytes, SUM(bytes) - SUM(free) used_bytes\nFROM (SELECT tablespace_name, bytes, 0 free FROM dba_data_files\n      UNION ALL SELECT tablespace_name, 0, bytes FROM dba_free_space)\nGROUP BY tablespace_name;",
+      note: 'Module 4, tablespace growth. Growth is a trend, not a single number — compare over time.' },
+    { id: 'ex-backup', lang: 'RMAN', title: 'Full backup — BACKUP DATABASE PLUS ARCHIVELOG',
+      code: 'BACKUP DATABASE PLUS ARCHIVELOG;',
+      note: 'Module 1, full-backup lab. Full backup plus archivelogs, with control-file autobackup on.' },
+    { id: 'ex-plan', lang: 'SQL', title: 'Execution plan — DBMS_XPLAN.DISPLAY_CURSOR',
+      code: "SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY_CURSOR('sql_id', 0, 'ALLSTATS LAST'));",
+      note: 'Module 4, execution-plan analysis. Use your own SQL ID — compare estimated rows (E-Rows) with actual rows (A-Rows) per step.' }
+  ];
+
+  var PG_EXERCISES = [
+    { id: 'pg-fra', lang: 'SQL', title: 'Check the fast recovery area',
+      task: 'The alert log reports archiving errors and the backup failed. Write the query that shows FRA space used against space limit.',
+      solution: "SELECT name, space_limit, space_used, space_reclaimable, number_of_files\nFROM v$recovery_file_dest;",
+      accept: ['V$RECOVERY_FILE_DEST', 'SELECT'],
+      expected: 'The FRA query returns one row per recovery area: NAME, SPACE_LIMIT, SPACE_USED, SPACE_RECLAIMABLE, NUMBER_OF_FILES — space used against space limit. Compare SPACE_USED with SPACE_LIMIT: at 95% full the FRA is the prime suspect for the archiving errors. (Your numbers will differ on a real database.)',
+      hint: 'The view is V$RECOVERY_FILE_DEST — the lesson corrected it from the obsolete name. Select the space columns from it.',
+      errors: [
+        { match: 'DEST_INFO', text: 'The view name you typed does not exist in Oracle 19c — the lesson corrected it: use V$RECOVERY_FILE_DEST.' }
+      ] },
+    { id: 'pg-list-backup', lang: 'RMAN', title: 'Prove the last backup is good',
+      task: 'After a backup, which command lists the backups with their completion times? Type it.',
+      solution: 'LIST BACKUP SUMMARY;',
+      accept: ['LIST BACKUP SUMMARY'],
+      expected: 'The list shows each backup with its completion time — the backup with today’s completion time is the one to check — and REPORT NEED BACKUP reports nothing outstanding. A backup that has never been validated is not a known-good backup: run VALIDATE DATABASE as well. (Your times and backup IDs will differ on a real database.)',
+      hint: 'Two words after LIST: the summary form is the one the full-backup lab verifies with.',
+      errors: [
+        { match: 'LIST BACKUP;', text: 'Close — LIST BACKUP lists backup sets in detail. The lab verifies with LIST BACKUP SUMMARY.' }
+      ] },
+    { id: 'pg-obsolete', lang: 'RMAN', title: 'Reclaim FRA space safely',
+      task: 'The FRA is 95% full and backups outside the retention policy are listed as obsolete. Which command lists the obsolete backups?',
+      solution: 'REPORT OBSOLETE;',
+      accept: ['REPORT OBSOLETE'],
+      expected: 'REPORT OBSOLETE lists the backups outside the retention policy — the ones that can be removed. Reclaim the space with DELETE OBSOLETE in RMAN. Never delete backup files by hand from the operating system: hand-deleted files leave the RMAN repository believing the backups still exist, so restores then fail.',
+      hint: 'REPORT, then the word for backups outside the retention policy.',
+      errors: [
+        { match: 'DELETE OBSOLETE', text: 'DELETE OBSOLETE removes them — but first list them with REPORT OBSOLETE so you know what you are removing.' },
+        { match: 'REPORT NEED BACKUP', text: 'REPORT NEED BACKUP lists the backups the retention policy still requires. REPORT OBSOLETE lists the ones outside the policy.' }
+      ] },
+    { id: 'pg-dg-lag', lang: 'SQL', title: 'Read the Data Guard lag',
+      task: 'The standby is behind the primary. Write the query that reports transport lag and apply lag.',
+      solution: 'SELECT * FROM v$dataguard_stats;',
+      accept: ['V$DATAGUARD_STATS'],
+      expected: 'Transport lag is redo not yet shipped; apply lag is redo shipped but not yet applied. In the module’s example the numbers are transport lag +00 00:00:00 and apply lag +00 02:00:00 — the shipping is fine and the applying is two hours behind. Read both numbers before deciding which side to fix. (Your lag values will differ on a real standby.)',
+      hint: 'The view is named for Data Guard statistics — select everything from it.',
+      errors: [
+        { match: 'V$ARCHIVE_DEST_STATUS', text: 'That view gives the per-destination status and error — the second step, after v$dataguard_stats tells you which lag is growing.' }
+      ] },
+    { id: 'pg-blocking', lang: 'SQL', title: 'Find the blocking session',
+      task: 'Five sessions are waiting and all point at one session. Write the query that finds the blocked sessions and the chain to the head blocker.',
+      solution: "SELECT sid, serial#, blocking_session, event, seconds_in_wait\nFROM v$session WHERE blocking_session IS NOT NULL;",
+      accept: ['V$SESSION', 'BLOCKING_SESSION'],
+      expected: 'One row per blocked session, with its blocker. Follow the chain to the head blocker, check what it is doing and how long it has held the lock, and fix the blocker — never the waiters. Prove it with the same query afterwards: no sessions with a non-null blocking_session, and the waiters running again. (Session IDs and wait times will differ on a real database.)',
+      hint: 'A session with a non-null blocking_session is waiting. Select the session columns from v$session and filter on that column.',
+      errors: [
+        { match: 'V$SYSTEM_EVENT', text: 'v$system_event shows the top waits for the whole database — useful for classification, but the blocking chain lives in v$session.' }
+      ] },
+    { id: 'pg-tablespace', lang: 'SQL', title: 'Check tablespace free space',
+      task: 'A tablespace reads 90% full. Write the query that compares total bytes with used bytes per tablespace.',
+      solution: "SELECT tablespace_name, SUM(bytes) total_bytes, SUM(bytes) - SUM(free) used_bytes\nFROM (SELECT tablespace_name, bytes, 0 free FROM dba_data_files\n      UNION ALL SELECT tablespace_name, 0, bytes FROM dba_free_space)\nGROUP BY tablespace_name;",
+      accept: ['DBA_DATA_FILES', 'DBA_FREE_SPACE'],
+      expected: 'Per-tablespace total vs used bytes. One reading is not a trend: compare it over time, watch autoextend, and alert before a tablespace fills — a full tablespace stops writes. With the example trend of 5% a week, a tablespace at 90% fills in about two weeks. (Your tablespace names and sizes will differ on a real database.)',
+      hint: 'Compare the two dictionary views: dba_data_files for total bytes, dba_free_space for free bytes.',
+      errors: [
+        { match: 'DBA_TABLESPACES', text: 'dba_tablespaces lists the tablespaces and their settings — the free-space comparison needs dba_data_files against dba_free_space.' }
+      ] }
+  ];
+
+  var PG_BY_ID = {};
+  PG_EXERCISES.forEach(function (e) { PG_BY_ID[e.id] = e; });
+  var PG_EXAMPLE_BY_ID = {};
+  PG_EXAMPLES.forEach(function (e) { PG_EXAMPLE_BY_ID[e.id] = e; });
+
+  // Language detection: RMAN if the text starts (after an optional RMAN>
+  // prompt) with an RMAN command word; otherwise SQL.
+  function pgDetectLanguage(code) {
+    var t = code.replace(/^\s*(RMAN>|SQL>)\s*/i, '').trim().toUpperCase();
+    return /^(BACKUP|RESTORE|RECOVER|CONFIGURE|SHOW\s+ALL|LIST\s+BACKUP|REPORT|VALIDATE|CROSSCHECK|DELETE\s+OBSOLETE|BLOCKRECOVER|ALLOCATE|RUN\s*\{)/.test(t) ? 'RMAN' : 'SQL';
+  }
+
+  // Normalise learner input for matching: strip prompts, collapse
+  // whitespace, drop the trailing semicolon, uppercase.
+  function pgNormalize(code) {
+    return code.replace(/^\s*(RMAN>|SQL>)\s*/gim, ' ')
+      .replace(/\s+/g, ' ').replace(/;\s*$/, '').trim().toUpperCase();
+  }
+
+  // Highlight a code string with the same tokenizer the lesson code
+  // blocks use (HIGHLIGHT_KEYWORDS). Returns HTML; the editor keeps the
+  // plain text, so highlighting can never change what is copied or run.
+  function pgHighlight(code) {
+    var kw = '\\b(?:' + HIGHLIGHT_KEYWORDS.join('|') + ')\\b';
+    var tokenRe = new RegExp("('(?:[^']|'')*'|--[^\\n]*|" + kw + ')', 'g');
+    return escapeHtml(code).split('\n').map(function (line) {
+      var prompt = '';
+      var m = line.match(/^(RMAN&gt;|SQL&gt;)(.*)$/);
+      if (m) { prompt = '<span class="tok-prompt">' + m[1] + '</span>'; line = m[2]; }
+      line = line.replace(tokenRe, function (tok) {
+        if (tok.charAt(0) === "'") return '<span class="tok-str">' + tok + '</span>';
+        if (tok.slice(0, 2) === '--') return '<span class="tok-com">' + tok + '</span>';
+        return '<span class="tok-kw">' + tok + '</span>';
+      });
+      return prompt + line;
+    }).join('\n');
+  }
+
+  // === SQL PLAYGROUND: execution adapter (2026-11-29) ===
+  // THE ONLY PLACE EXECUTION HAPPENS. Today this is a simulator: it
+  // matches the learner's text against one preloaded exercise and returns
+  // that exercise's expected output from the lesson, labelled simulated.
+  // A real Oracle connection would replace this function's body — the
+  // rest of the playground only calls pgExecute() and displays its result.
+  // It never touches a database, a network, or a credential.
+  function pgExecute(code, exercise) {
+    var norm = pgNormalize(code);
+    if (!norm) return { matched: false, output: null, error: 'Type a command first, then run it.' };
+    if (!exercise) return { matched: false, output: null, error: 'Choose an exercise first — the simulator only answers the preloaded exercises.' };
+    // Known-error patterns first: a substring accept check would otherwise
+    // call the obsolete _INFO view name "correct", because it contains
+    // V$RECOVERY_FILE_DEST as a prefix. Specific feedback beats a false
+    // "correct".
+    var hit = null;
+    exercise.errors.forEach(function (e) {
+      if (!hit && norm.indexOf(e.match) !== -1) hit = e;
+    });
+    if (hit) return { matched: false, output: null, error: hit.text };
+    var ok = exercise.accept.every(function (need) { return norm.indexOf(need) !== -1; });
+    if (ok) return { matched: true, output: exercise.expected, error: null };
+    return { matched: false, output: null, error: 'That command does not answer this exercise. Read the hint, or load the example and compare it with what you typed.' };
+  }
+
+  var pgRuntime = { active: 'pg-fra' };
+
+  function pgUpdateSummary() {
+    var n = 0;
+    PG_EXERCISES.forEach(function (e) {
+      if (state.playground && state.playground[e.id] && state.playground[e.id].solved) n++;
+    });
+    var s = document.getElementById('playground-summary');
+    if (s) s.textContent = n + ' of ' + PG_EXERCISES.length + ' exercises solved.';
+  }
+
+  function pgUpdateGutter(editor, gutter) {
+    var n = editor.value.split('\n').length;
+    var lines = [];
+    for (var i = 1; i <= n; i++) lines.push(String(i));
+    gutter.textContent = lines.join('\n');
+  }
+
+  function pgLoadExercise(id, editor, gutter, langBadge, out) {
+    var ex = PG_BY_ID[id];
+    if (!ex) return;
+    pgRuntime.active = id;
+    var saved = (state.playground && state.playground[id]) || {};
+    // Fresh exercise: start with an empty editor (the placeholder guides).
+    // Never pre-fill the solution — the learner must type the command.
+    editor.value = (saved.code !== undefined && saved.code !== null) ? saved.code : '';
+    editor.setAttribute('data-lang', ex.lang);
+    if (langBadge) langBadge.textContent = 'Language: ' + ex.lang + ' (detected)';
+    pgUpdateGutter(editor, gutter);
+    var prev = document.getElementById('pgHighlight');
+    if (prev) prev.innerHTML = pgHighlight(editor.value);
+    document.querySelectorAll('#pgExerciseList .pg-exercise').forEach(function (art) {
+      art.classList.toggle('pg-active', art.getAttribute('data-ex') === id);
+    });
+    if (out) out.innerHTML = '';
+  }
+
+  function initPlayground() {
+    var body = document.getElementById('playground-body');
+    if (!body) return;
+    if (!state.playground || typeof state.playground !== 'object') state.playground = {};
+    body.innerHTML = '';
+
+    var toolbar = el('div', 'pg-toolbar');
+    var langBadge = el('span', 'pg-lang', 'Language: SQL (detected)');
+    langBadge.id = 'pgLang';
+    toolbar.appendChild(langBadge);
+    var exSel = el('select', 'pg-example-select');
+    exSel.id = 'pgExample';
+    exSel.setAttribute('aria-label', 'Load an example command');
+    exSel.appendChild(el('option', null, 'Load an example…'));
+    PG_EXAMPLES.forEach(function (ex) {
+      var opt = document.createElement('option');
+      opt.value = ex.id;
+      opt.textContent = ex.title + ' (' + ex.lang + ')';
+      exSel.appendChild(opt);
+    });
+    toolbar.appendChild(exSel);
+    var runBtn = el('button', 'quiz-btn pg-run', 'Run (simulated)');
+    runBtn.type = 'button';
+    runBtn.id = 'pgRun';
+    toolbar.appendChild(runBtn);
+    var copyBtn = el('button', 'copy-btn pg-copy', 'Copy');
+    copyBtn.type = 'button';
+    copyBtn.id = 'pgCopy';
+    copyBtn.setAttribute('aria-label', 'Copy editor contents to clipboard');
+    copyBtn.setAttribute('data-copy-label', 'Copy editor contents to clipboard');
+    toolbar.appendChild(copyBtn);
+    var resetBtn = el('button', 'pg-reset', 'Reset exercise');
+    resetBtn.type = 'button';
+    resetBtn.id = 'pgReset';
+    toolbar.appendChild(resetBtn);
+    body.appendChild(toolbar);
+
+    var wrap = el('div', 'pg-editor-wrap');
+    var gutter = el('pre', 'pg-gutter', '1');
+    gutter.id = 'pgGutter';
+    gutter.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(gutter);
+    var editor = document.createElement('textarea');
+    editor.id = 'pgEditor';
+    editor.className = 'pg-editor';
+    editor.setAttribute('rows', '6');
+    editor.setAttribute('spellcheck', 'false');
+    editor.setAttribute('aria-label', 'SQL or RMAN command editor');
+    editor.setAttribute('placeholder', 'Type a SQL or RMAN command…');
+    wrap.appendChild(editor);
+    body.appendChild(wrap);
+
+    var preview = el('div', 'pg-preview');
+    preview.appendChild(el('p', 'hint', 'Highlighted preview — what you typed, with keywords, strings and comments coloured. The editor keeps the plain text.'));
+    var pre = el('pre', null, '');
+    var codeEl = document.createElement('code');
+    codeEl.id = 'pgHighlight';
+    pre.appendChild(codeEl);
+    preview.appendChild(pre);
+    body.appendChild(preview);
+
+    var out = el('div', 'pg-output');
+    out.id = 'pgOutput';
+    out.setAttribute('aria-live', 'polite');
+    body.appendChild(out);
+
+    var lib = el('div', 'pg-library');
+    lib.appendChild(el('h3', null, 'Example command library'));
+    lib.appendChild(el('p', null, 'Commands already on this page — pick one from the dropdown above, or load one here. Every example links to the lesson it comes from.'));
+    PG_EXAMPLES.forEach(function (ex) {
+      var art = el('article', 'pg-example');
+      art.appendChild(el('h4', null, esc(ex.title) + ' <span class="cmd-meta">' + esc(ex.lang) + '</span>'));
+      art.appendChild(el('p', null, esc(ex.note)));
+      var b = el('button', 'quiz-btn pg-load-example', 'Load into editor');
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        editor.value = ex.code;
+        editor.setAttribute('data-lang', ex.lang);
+        langBadge.textContent = 'Language: ' + ex.lang + ' (example)';
+        pgUpdateGutter(editor, gutter);
+        codeEl.innerHTML = pgHighlight(editor.value);
+        exSel.value = ex.id;
+        editor.focus();
+      });
+      art.appendChild(b);
+      lib.appendChild(art);
+    });
+    body.appendChild(lib);
+
+    var exWrap = el('div', 'pg-exercises');
+    exWrap.appendChild(el('h3', null, 'Preloaded exercises'));
+    exWrap.appendChild(el('p', null, 'Each exercise gives you a task from the lessons. Type the command in the editor and press “Run (simulated)”. The simulator only answers these exercises — it never runs anything against a real database.'));
+    var list = el('div', null, '');
+    list.id = 'pgExerciseList';
+    PG_EXERCISES.forEach(function (ex) {
+      var art = el('article', 'pg-exercise');
+      art.setAttribute('data-ex', ex.id);
+      art.appendChild(el('h4', null, esc(ex.title) + ' <span class="cmd-meta">' + esc(ex.lang) + '</span>'));
+      art.appendChild(el('p', null, esc(ex.task)));
+      var status = el('p', 'pg-ex-status hint');
+      status.id = 'pg-status-' + ex.id;
+      art.appendChild(status);
+      var hintBtn = el('button', 'pg-hint-btn', 'Show hint');
+      hintBtn.type = 'button';
+      var hint = el('p', 'pg-hint hint');
+      hint.hidden = true;
+      hint.textContent = ex.hint;
+      hintBtn.addEventListener('click', function () {
+        hint.hidden = !hint.hidden;
+        hintBtn.textContent = hint.hidden ? 'Show hint' : 'Hide hint';
+      });
+      art.appendChild(hintBtn);
+      art.appendChild(hint);
+      var solBtn = el('button', 'pg-solution-btn', 'Show solution');
+      solBtn.type = 'button';
+      var sol = el('pre', 'pg-solution');
+      sol.hidden = true;
+      var solCode = document.createElement('code');
+      solCode.textContent = ex.solution;
+      sol.appendChild(solCode);
+      solBtn.addEventListener('click', function () {
+        sol.hidden = !sol.hidden;
+        solBtn.textContent = sol.hidden ? 'Show solution' : 'Hide solution';
+      });
+      art.appendChild(solBtn);
+      art.appendChild(sol);
+      var loadBtn = el('button', 'quiz-btn pg-practise', 'Practise this exercise');
+      loadBtn.type = 'button';
+      loadBtn.addEventListener('click', function () {
+        pgLoadExercise(ex.id, editor, gutter, langBadge, out);
+        editor.focus();
+      });
+      art.appendChild(loadBtn);
+      list.appendChild(art);
+    });
+    exWrap.appendChild(list);
+    body.appendChild(exWrap);
+
+    function refreshStatus() {
+      PG_EXERCISES.forEach(function (ex) {
+        var st = document.getElementById('pg-status-' + ex.id);
+        var saved = state.playground[ex.id];
+        if (st) st.textContent = (saved && saved.solved) ? 'Solved ✓' : ((saved && saved.attempts) ? (saved.attempts + ' attempt' + (saved.attempts === 1 ? '' : 's') + ' — not solved yet') : 'Not attempted yet.');
+      });
+      pgUpdateSummary();
+    }
+
+    var saveTimer = null;
+    editor.addEventListener('input', function () {
+      pgUpdateGutter(editor, gutter);
+      codeEl.innerHTML = pgHighlight(editor.value);
+      langBadge.textContent = 'Language: ' + pgDetectLanguage(editor.value) + ' (detected)';
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        var id = pgRuntime.active;
+        if (!state.playground[id]) state.playground[id] = {};
+        state.playground[id].code = editor.value;
+        save(state);
+      }, 500);
+    });
+    editor.addEventListener('scroll', function () { gutter.scrollTop = editor.scrollTop; });
+    exSel.addEventListener('change', function () {
+      var ex = PG_EXAMPLE_BY_ID[exSel.value];
+      if (!ex) return;
+      editor.value = ex.code;
+      editor.setAttribute('data-lang', ex.lang);
+      langBadge.textContent = 'Language: ' + ex.lang + ' (example)';
+      pgUpdateGutter(editor, gutter);
+      codeEl.innerHTML = pgHighlight(editor.value);
+      editor.focus();
+    });
+    copyBtn.addEventListener('click', function () { copyText(editor.value, copyBtn); });
+    resetBtn.addEventListener('click', function () {
+      var ex = PG_BY_ID[pgRuntime.active];
+      if (!ex) return;
+      if (!window.confirm('Reset this exercise? It clears your saved code and attempts for “' + ex.title + '”.')) return;
+      if (state.playground) delete state.playground[ex.id];
+      save(state);
+      pgLoadExercise(ex.id, editor, gutter, langBadge, out);
+      refreshStatus();
+    });
+    runBtn.addEventListener('click', function () {
+      var ex = PG_BY_ID[pgRuntime.active];
+      var res = pgExecute(editor.value, ex);
+      var saved = state.playground[ex.id] || {};
+      saved.attempts = (saved.attempts || 0) + 1;
+      saved.code = editor.value;
+      if (res.matched) saved.solved = true;
+      state.playground[ex.id] = saved;
+      save(state);
+      out.innerHTML = '';
+      var simNote = el('p', 'sim-badge', 'SIMULATED OUTPUT — not executed against a real database');
+      out.appendChild(simNote);
+      if (res.matched) {
+        out.appendChild(el('p', 'quiz-verdict quiz-correct', '<strong>Correct — that command answers the exercise.</strong>'));
+        out.appendChild(el('p', null, esc(res.output)));
+      } else {
+        out.appendChild(el('p', 'quiz-verdict quiz-wrong', '<strong>Not yet.</strong> ' + esc(res.error)));
+        out.appendChild(el('p', 'hint', 'Exercise: ' + esc(ex.title) + '. Use “Show hint” or “Show solution” in the exercise below.'));
+      }
+      refreshStatus();
+    });
+
+    pgLoadExercise(pgRuntime.active, editor, gutter, langBadge, out);
+    refreshStatus();
+  }
+
+  // ==========================================================================
+  // === WORKSTREAM D — PRODUCTION DBA MISSION CENTER (2026-11-29) ===
+  // Deeper than the incident simulator: each mission is a full incident
+  // with description, environment, symptoms, diagnostic commands, four
+  // decision points, verification and a post-incident review. Scoring is
+  // transparent: technical accuracy 40, safe recovery decisions 30,
+  // troubleshooting process 20, verification 10 — 100 in total. A
+  // dangerous option costs 15 points and is flagged in the feedback.
+  // Every mission is labelled a simulation. State lives in
+  // state.missions (new top-level key only):
+  // { missionId: { completed, score, breakdown, dangerous, date } }.
+  // All facts come from the lessons and the simulator already on the
+  // page. Nothing here runs against a real database.
+  // ==========================================================================
+
+  var MISSION_POINTS = { process: 20, accuracy: 40, safety: 30, verification: 10 };
+  var MISSION_DANGER_PENALTY = 15;
+
+  var MISSIONS = [
+    { id: 'ms-ora00257', title: 'ORA-00257 — archiver error', severity: 'Sev 1 — database stalling', lesson: '#m1-fra',
+      description: 'The alert log reports archiving errors and the database is stalling. The archiver cannot archive the next redo log — ORA-00257, archiver error — and a database in ARCHIVELOG mode will eventually stall when it cannot archive.',
+      environment: 'Single-instance Oracle 19c lab database (LABCDB / oracle19c-pdb-lab) in ARCHIVELOG mode, with a fast recovery area. Nightly RMAN backups run; the FRA also holds archived redo logs and backups.',
+      symptoms: ['Alert log reports archiving errors.', 'The database is stalling — sessions hang waiting for redo to be archived.', 'The last RMAN backup failed part-way through.'],
+      diagnostics: ['SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest;', 'SHOW PARAMETER db_recovery_file_dest;', 'Read the alert log for the archiving errors and the time they started.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'Archiving errors in the alert log; the database is stalling.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Query v$recovery_file_dest to see FRA space used against space limit — the FRA is where archived logs live, and a full FRA stops archiving.', correct: true, fb: 'Correct. The FRA lesson states it plainly: when the FRA fills, Oracle cannot archive the next redo log, and a database in ARCHIVELOG mode will eventually stall. The FRA query is the check that confirms it.' },
+            { t: 'Restart the database to clear the archiver error.', correct: false, fb: 'Wrong. A restart does not free FRA space — the archived logs and backups are still there. The archiver will fail again as soon as the next log needs archiving.' },
+            { t: 'Delete the oldest archived redo logs by hand from the operating system to make room.', correct: false, dangerous: true, fb: 'Dangerous. Deleting recovery files by hand is exactly what the FRA lab forbids twice: RMAN’s repository still believes the files exist, so restores then fail, and deleting archived logs you still need for recovery destroys the recovery chain. Space is reclaimed through RMAN, never by hand.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'v$recovery_file_dest: the FRA is 98% full. REPORT OBSOLETE lists several backups outside the retention policy.',
+          q: 'What does that combination mean?',
+          options: [
+            { t: 'The FRA is full of obsolete backups and archived logs. The retention policy decides which backups RMAN keeps; the ones outside it are obsolete and can be listed with REPORT OBSOLETE.', correct: true, fb: 'Correct. Retention decides what RMAN keeps, obsolete backups are listed with REPORT OBSOLETE, and the FRA filling up is what stops archiving.' },
+            { t: 'The database needs more redo log groups — archiving fails when there are too few.', correct: false, fb: 'Wrong. The number of redo log groups does not cause archiving errors. The FRA is 98% full — that is the cause, and the evidence is the query result, not the log configuration.' },
+            { t: 'The archiver process is broken and must be restarted with ALTER SYSTEM.', correct: false, fb: 'Wrong. The archiver is failing because it has nowhere to write, not because the process is broken. Fix the space, and archiving resumes.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The cause is confirmed: the FRA is full. The database is stalling.',
+          q: 'How do you reclaim space safely?',
+          options: [
+            { t: 'Run REPORT OBSOLETE, then DELETE OBSOLETE in RMAN to remove the obsolete backups through RMAN — then enlarge the FRA if the policy still needs more room.', correct: true, fb: 'Correct. Deletion goes through RMAN so the repository stays consistent, and enlarging the FRA is the other safe lever. Never by hand.' },
+            { t: 'Delete backup files by hand from the operating system — it is faster than waiting for RMAN.', correct: false, dangerous: true, fb: 'Dangerous. Hand-deleted files leave the RMAN repository believing the backups still exist, so restores fail. The FRA lab states it twice: delete obsolete backups only with RMAN DELETE OBSOLETE, never by hand.' },
+            { t: 'Raise the backup parallelism to 8 so the next backup finishes before the FRA fills.', correct: false, fb: 'Wrong. Parallelism changes how fast a backup runs, not how much space it needs. The FRA is full now; a faster backup still has nowhere to write.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'DELETE OBSOLETE has run. The FRA has free space and archiving has resumed.',
+          q: 'How do you prove the incident is over?',
+          options: [
+            { t: 'Re-query v$recovery_file_dest (space used well below space limit), confirm the alert log shows no new archiving errors, and re-run the backup — then check LIST BACKUP SUMMARY and REPORT NEED BACKUP.', correct: true, fb: 'Correct. The same query that found the problem proves it is fixed, the alert log confirms archiving is healthy, and the backup re-run with its verification proves the recovery chain is good again.' },
+            { t: 'Assume it is fixed — the space is free, so archiving must be working.', correct: false, fb: 'Wrong. Free space is not proof. The workshop’s rule is verification, not assumption: re-run the query and the backup.' },
+            { t: 'Delete the alert log so nobody sees the archiving errors.', correct: false, fb: 'Wrong. Deleting the log hides the evidence. Keep a “what broke” log — a recovery story that includes a failure is the one an interviewer trusts.' }
+          ] }
+      ],
+      verification: 'v$recovery_file_dest shows space used well below space limit; the alert log has no new archiving errors; the re-run backup completes and LIST BACKUP SUMMARY shows it with today’s completion time, REPORT NEED BACKUP reports nothing outstanding, and VALIDATE DATABASE passes.',
+      review: 'The archiver error was a space problem before it was a database problem. The order was: confirm the FRA is full, reclaim space safely through RMAN, then prove archiving and the backup are healthy again. The dangerous shortcut — deleting files by hand — would have traded a stalled database for an unrecoverable one.' },
+    { id: 'ms-fra-full', title: 'FRA full — nightly backup failed', severity: 'Sev 1 — no known-good backup', lesson: '#m1-fra',
+      description: 'The nightly backup failed part-way through. The RMAN log ends with the backup failing, and the alert log reports archiving errors. The FRA is the prime suspect: the lesson says an FRA that fills up stops archiving, which can stall the database.',
+      environment: 'Single-instance Oracle 19c lab. Nightly full backup plus archivelogs, retention policy set to a recovery window of 7 days, control-file autobackup on.',
+      symptoms: ['RMAN log: the backup failed part-way through.', 'Alert log: archiving errors.', 'No FRA check has been run yet.'],
+      diagnostics: ['SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest;', 'REPORT OBSOLETE;', 'SHOW PARAMETER db_recovery_file_dest_size;'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'RMAN log: the backup failed part-way through. Alert log: archiving errors. You have not yet looked at the FRA.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Query v$recovery_file_dest to see FRA space used against space limit.', correct: true, fb: 'Correct. The FRA query shows space used against space limit — the check that confirms whether the FRA is the problem before you change anything.' },
+            { t: 'Re-run the backup immediately and hope it works this time.', correct: false, fb: 'Wrong. Re-running without diagnosing repeats the failure: if the FRA is full, the second backup fails the same way. Check the FRA first, then act on what it shows.' },
+            { t: 'Delete backup files by hand from the operating system to free space quickly.', correct: false, dangerous: true, fb: 'Dangerous. The FRA lab states it twice: delete obsolete backups only with RMAN DELETE OBSOLETE, never by hand. Hand-deleted files leave the RMAN repository believing the backups still exist, so restores then fail.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'v$recovery_file_dest: the FRA is 95% full. REPORT OBSOLETE lists several backups outside the retention policy.',
+          q: 'What does the retention policy have to do with this failure?',
+          options: [
+            { t: 'Retention decides which backups RMAN keeps; backups outside the policy are obsolete and can be listed with REPORT OBSOLETE — that is the space to reclaim.', correct: true, fb: 'Correct. A recovery window of 7 days means a backup taken 10 days ago is obsolete. REPORT OBSOLETE lists exactly those backups.' },
+            { t: 'The retention policy caused the backup to fail — a 7-day window is too short.', correct: false, fb: 'Wrong. The policy did not cause the failure; the FRA being full did. The policy is the mechanism that tells you which backups are safe to remove.' },
+            { t: 'The backup failed because parallelism was set too low.', correct: false, fb: 'Wrong. Parallelism changes how fast a backup runs, not how much space it needs. The FRA is 95% full — that is the cause.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The cause is confirmed: the FRA is 95% full with obsolete backups to remove.',
+          q: 'How do you reclaim space safely?',
+          options: [
+            { t: 'Run REPORT OBSOLETE, then DELETE OBSOLETE in RMAN to remove the obsolete backups through RMAN.', correct: true, fb: 'Correct. Retention decides which backups RMAN keeps, backups outside the policy are obsolete and can be listed with REPORT OBSOLETE, and deletion is done with DELETE OBSOLETE in RMAN — never by hand.' },
+            { t: 'Restart the database to clear the FRA.', correct: false, fb: 'Wrong. A restart does not free FRA space — the backups and archived logs are still there. Reclaim space through RMAN, or enlarge the FRA.' },
+            { t: 'Delete the failed backup’s pieces by hand so the next backup has room.', correct: false, dangerous: true, fb: 'Dangerous. Hand-deleted backup pieces leave the repository believing the backups still exist, so the next restore fails. Deletion goes through RMAN.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'DELETE OBSOLETE has run. The FRA now has free space. The backup has not been re-run yet.',
+          q: 'How do you prove the backup is good now?',
+          options: [
+            { t: 'Re-run the backup, then check LIST BACKUP SUMMARY and REPORT NEED BACKUP, and run VALIDATE DATABASE (RESTORE VALIDATE for the capstone) to prove the backup is good.', correct: true, fb: 'Correct. The full-backup lab verifies with LIST BACKUP SUMMARY (the backup with today’s completion time) and REPORT NEED BACKUP (nothing outstanding), and the validation step is VALIDATE DATABASE — with RESTORE VALIDATE proving the backup pieces can be read back.' },
+            { t: 'Assume it is fixed — the space is free, so the backup will work.', correct: false, fb: 'Wrong. Free space is not proof. The workshop’s rule is that a backup that has never been validated is not a known-good backup.' },
+            { t: 'Delete the failed backup’s log so nobody sees the failure.', correct: false, fb: 'Wrong. Deleting the log hides the evidence. The workshop’s method is to keep a “what broke” log — a recovery story that includes a failure is the one an interviewer trusts.' }
+          ] }
+      ],
+      verification: 'The re-run backup completes; LIST BACKUP SUMMARY shows it with today’s completion time; REPORT NEED BACKUP reports nothing outstanding; VALIDATE DATABASE passes; the FRA shows free space in v$recovery_file_dest.',
+      review: 'A failed backup is usually a space problem before it is a command problem. The order was: confirm the FRA is full (v$recovery_file_dest), reclaim space safely through RMAN (REPORT OBSOLETE + DELETE OBSOLETE — never by hand), then re-run and prove the backup with LIST BACKUP SUMMARY, REPORT NEED BACKUP and VALIDATE. Until the backup is validated, there is no known-good backup — and that is the real risk of this incident.' },
+    { id: 'ms-datafile-lost', title: 'Missing datafile — database still up', severity: 'Sev 1 — data unavailable', lesson: '#module-1',
+      description: 'The database is up, but a datafile is missing. A query against a table in that tablespace fails, and v$datafile shows the file’s status. The database stays up — this is a restore-and-recover, not a rebuild.',
+      environment: 'Single-instance Oracle 19c lab (LABCDB / oracle19c-pdb-lab). The lost file belongs to a user tablespace in the PDB. A known-good backup was taken and validated before the lab.',
+      symptoms: ['A query against a table in the affected tablespace fails.', 'v$datafile shows the file with a status other than ONLINE.', 'The database instance itself is still up.'],
+      diagnostics: ['SELECT file#, name, status FROM v$datafile;', 'LIST BACKUP SUMMARY; — prove the last backup is good.', 'REPORT NEED BACKUP;'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'A query against a table in the affected tablespace fails. The database is up.',
+          q: 'What do you do first?',
+          options: [
+            { t: 'Keep the database safe and prove the last backup is good — LIST BACKUP SUMMARY, REPORT NEED BACKUP, and the validation result.', correct: true, fb: 'Correct. The interview answer for this exact incident starts here: prove the last backup is good before you touch the file. A restore from a backup you have not verified is a second incident waiting to happen.' },
+            { t: 'Restore the file immediately — speed matters more than checking the backup.', correct: false, fb: 'Wrong. Restoring from an unverified backup is how a bad day becomes a data-loss day. Prove the backup first; the restore takes minutes either way.' },
+            { t: 'Drop the tablespace — the file is gone, so the tablespace is gone.', correct: false, dangerous: true, fb: 'Dangerous. Dropping the tablespace destroys the data it held and the objects in it. The file is restorable from backup — dropping the tablespace throws away what the backup could have saved.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'The backup is good. v$datafile shows the file number and its status.',
+          q: 'Where does each step of the recovery run?',
+          options: [
+            { t: 'Find the file in v$datafile; RMAN connects to the CDB root for RESTORE and RECOVER; SQL*Plus connected to the PDB service takes the file offline and brings it online.', correct: true, fb: 'Correct. That is the verified 7-step workflow from the lesson: RMAN at the CDB root for RESTORE / RECOVER, SQL*Plus connected to the PDB service for OFFLINE / ONLINE.' },
+            { t: 'Do everything in RMAN with the two-string form SQL \'pdb\' \'ALTER DATABASE …\'.', correct: false, fb: 'Wrong. That two-string form does not exist in Oracle 19c — the lesson corrected it. RMAN’s SQL command takes a single string; the OFFLINE / ONLINE steps run in SQL*Plus connected to the PDB service.' },
+            { t: 'Take the whole database down first — a datafile recovery needs the database down.', correct: false, fb: 'Wrong. The database stays up for a single-file restore: only the affected file goes offline. Taking the whole database down turns a file outage into a database outage.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The file is identified and the backup is good. Time to recover it.',
+          q: 'What is the safe sequence?',
+          options: [
+            { t: 'Take the file offline in the PDB (SQL*Plus), then in RMAN at the CDB root RESTORE DATAFILE n and RECOVER DATAFILE n, then bring it online in the PDB with ALTER DATABASE DATAFILE n ONLINE (SQL*Plus).', correct: true, fb: 'Correct. Offline first, restore and recover through RMAN, online last — and SQL*Plus prints “Database altered.” for the ONLINE step. Only a disposable lab database, with a known-good backup taken first.' },
+            { t: 'Bring the file online before recovering it — the database will recover it on its own.', correct: false, dangerous: true, fb: 'Dangerous. An unrecovered file brought online risks inconsistency and further damage. Recover first, then bring it online — the order is the safety.' },
+            { t: 'Restore the file from an operating-system copy of the datafile.', correct: false, fb: 'Wrong. Restore through RMAN so the recovery applies the archived logs and the file comes back consistent. An OS copy bypasses the recovery that makes the file usable.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'RESTORE and RECOVER completed. The file has been brought online.',
+          q: 'How do you prove the recovery worked?',
+          options: [
+            { t: 'Check v$datafile shows the file ONLINE, run a query against a table in that tablespace and confirm it succeeds, and record the timing of every step.', correct: true, fb: 'Correct. The file ONLINE in v$datafile, a query that succeeds, and the timings recorded — that is the lab’s verification exactly.' },
+            { t: 'Assume it worked — RMAN printed no error.', correct: false, fb: 'Wrong. No error is not proof. The verification is the file’s status and a query that returns rows.' },
+            { t: 'Restart the database to be sure the file is really back.', correct: false, fb: 'Wrong. A restart proves nothing about the file — and it is an outage for no reason. Verify with the status and the query.' }
+          ] }
+      ],
+      verification: 'v$datafile shows the file ONLINE; a query against a table in that tablespace succeeds; the timing of every step is recorded.',
+      review: 'A missing datafile is a restore-and-recover, not a rebuild — and the database stays up while you do it. The order was: prove the backup, take the file offline in the PDB, restore and recover in RMAN at the CDB root, bring it online in the PDB, then verify with the file status and a query. The two-string RMAN form does not exist in 19c — the OFFLINE / ONLINE steps belong in SQL*Plus.' },
+    { id: 'ms-controlfile-lost', title: 'Control file loss — all copies gone', severity: 'Sev 1 — database will not mount', lesson: '#module-1',
+      description: 'Every copy of the control file is lost. The database will not mount. This is the one case where RMAN cannot find the backup on its own unless you tell it which database to look for: without a control file and without a recovery catalog, RMAN does not know the DBID.',
+      environment: 'Single-instance Oracle 19c lab. Control-file autobackup is ON. The DBID is in your records — RMAN prints it on every connect, and it is in the default autobackup file name. No recovery catalog.',
+      symptoms: ['STARTUP fails: the database cannot mount — no control file found.', 'All multiplexed copies are gone (if one copy survived, this would be a file copy instead).', 'The datafiles and archived logs are intact.'],
+      diagnostics: ['Check that no multiplexed copy survives (the control-file locations from the parameter file).', 'Find the DBID from your records — RMAN prints it on every connect.', 'Check the autobackup location (the default autobackup file name carries the DBID).'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'STARTUP fails — no control file found. You have not yet checked whether any copy survives.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Confirm all copies are really gone — if one multiplexed copy survives, copy it over the lost ones instead of restoring.', correct: true, fb: 'Correct. The lesson says it first: if only some copies are lost and one multiplexed copy survives, copy the surviving file over the lost ones. A restore is the last resort, not the first step.' },
+            { t: 'Restore the control file from autobackup immediately, without checking for a surviving copy.', correct: false, fb: 'Wrong. A restore is slower and riskier than a file copy. Check the multiplexed copies first — a surviving copy turns this incident into a copy command.' },
+            { t: 'Restore the datafiles first — the control file can wait.', correct: false, fb: 'Wrong. Without a control file the database cannot mount, and RMAN cannot restore datafiles without knowing where they are. The control file comes first.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'All copies are gone. The DBID is in your records. Control-file autobackup is on.',
+          q: 'How does the restore start?',
+          options: [
+            { t: 'STARTUP NOMOUNT, then SET DBID, then RESTORE CONTROLFILE FROM AUTOBACKUP.', correct: true, fb: 'Correct. NOMOUNT first — the database cannot mount without a control file. SET DBID is needed because, without a control file and without a catalog, RMAN does not know the DBID.' },
+            { t: 'STARTUP MOUNT first — RMAN needs the database mounted to restore the control file.', correct: false, fb: 'Wrong. You cannot mount without a control file — MOUNT is what fails. NOMOUNT is the state the restore starts from.' },
+            { t: 'SET DBID is unnecessary without a recovery catalog.', correct: false, fb: 'Wrong — backwards. It is exactly without a catalog that SET DBID is needed. With a recovery catalog you can skip it (unless the database name is not unique in the catalog).' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The control file is restored from autobackup. The database still needs to be recovered and opened.',
+          q: 'What is the safe sequence to open the database?',
+          options: [
+            { t: 'ALTER DATABASE MOUNT, RECOVER DATABASE, ALTER DATABASE OPEN RESETLOGS — then take a new full backup immediately.', correct: true, fb: 'Correct. Mount, recover, open with RESETLOGS, and a new full backup immediately afterwards — the lesson’s sequence exactly.' },
+            { t: 'Open with RESETLOGS and skip the new full backup — the database is open, so it is fine.', correct: false, dangerous: true, fb: 'Dangerous. After RESETLOGS the old backups are unusable for recovery past the reset. Skipping the new full backup leaves the database with no usable recovery path. The lesson requires a new full backup immediately.' },
+            { t: 'Recover the database before mounting it.', correct: false, fb: 'Wrong. Recovery needs the database mounted — the control file must be in place and the database mounted before RECOVER DATABASE can run.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The database is open after RESETLOGS.',
+          q: 'How do you prove the recovery is complete?',
+          options: [
+            { t: 'Confirm the database is open, the control file is multiplexed again, and a new full backup has been taken and validated.', correct: true, fb: 'Correct. Open is not enough: the control file must be multiplexed again (or the same incident repeats), and the new backup is what makes the database recoverable again.' },
+            { t: 'The database opened — that is enough.', correct: false, fb: 'Wrong. An open database with a single control file and no new backup is one failure away from the same incident with no recovery path.' },
+            { t: 'Check the alert log only.', correct: false, fb: 'Wrong. The alert log alone does not prove the backup chain is good. Verify the multiplexing and the new backup.' }
+          ] }
+      ],
+      verification: 'The database is open; the control file is multiplexed again; a new full backup has been taken and validated.',
+      review: 'Losing every control file is the one case where RMAN cannot find the backup on its own: without a control file and without a catalog, RMAN does not know the DBID. The order was: check for a surviving copy, STARTUP NOMOUNT, SET DBID, RESTORE CONTROLFILE FROM AUTOBACKUP, mount, recover, open with RESETLOGS — then a new full backup immediately. The new backup is part of the recovery, not an afterthought.' },
+    { id: 'ms-spfile-lost', title: 'SPFILE loss — which recovery path?', severity: 'Sev 2 — database will not start', lesson: '#module-1',
+      description: 'The SPFILE is gone. Whether you can recover it from autobackup depends on the state of the instance — and if the instance is still running, you do not need a backup at all.',
+      environment: 'Single-instance Oracle 19c lab. Control-file autobackup is ON (the SPFILE autobackup rides with it). The instance may be down or still running — the mission gives you one state.',
+      symptoms: ['STARTUP fails: the SPFILE cannot be found (instance down) — or the instance is still running, but the SPFILE file itself is gone from disk.', 'The alert log holds the non-default parameter values.', 'No parameter file exists on disk.'],
+      diagnostics: ['Is the instance running? (That decides the recovery path.)', 'Is control-file autobackup on, and is there an autobackup?', 'SHOW PARAMETER spfile — after recovery, to verify.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'The SPFILE file is gone from disk. You do not yet know whether the instance is running.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Check whether the instance is still running — that decides the recovery path.', correct: true, fb: 'Correct. The lesson gives three paths and the instance state picks one: running means CREATE SPFILE FROM MEMORY with no backup needed; down means the autobackup path; no autobackup means rebuilding from the alert log.' },
+            { t: 'Restore the SPFILE from autobackup immediately, whatever the state.', correct: false, fb: 'Wrong. If the instance is still running, CREATE SPFILE FROM MEMORY needs no backup at all — a restore is slower and unnecessary.' },
+            { t: 'Rebuild the parameter file from memory.', correct: false, fb: 'Wrong — there is no such path. The memory path is CREATE SPFILE FROM MEMORY, and it only works while the instance is running.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'The instance is down. Control-file autobackup is on and an autobackup exists.',
+          q: 'What is the recovery sequence for a down instance?',
+          options: [
+            { t: 'SET DBID, STARTUP FORCE NOMOUNT, RESTORE SPFILE FROM AUTOBACKUP, SHUTDOWN IMMEDIATE, STARTUP.', correct: true, fb: 'Correct. That is Path A from the lesson exactly — and the restart is required so the instance reads the restored SPFILE.' },
+            { t: 'Restore the SPFILE and open the database without restarting.', correct: false, fb: 'Wrong. The restart is required: the instance only reads the SPFILE at startup. Without it, the restored file sits on disk unused.' },
+            { t: 'STARTUP PFILE with a file that does not exist.', correct: false, fb: 'Wrong. There is no PFILE to start from — that is the problem. The autobackup path (or the alert-log rebuild) is the way in.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'Suppose instead the instance is still running, or there is no autobackup at all.',
+          q: 'Which of these is a safe path?',
+          options: [
+            { t: 'Instance still running: CREATE SPFILE FROM MEMORY, no backup needed. No autobackup: rebuild a text parameter file from the alert log’s non-default parameter values, STARTUP PFILE, then CREATE SPFILE FROM PFILE.', correct: true, fb: 'Correct. Those are Paths B and C from the lesson. Both keep the parameter values the database was actually running with.' },
+            { t: 'If there is no autobackup, guess the parameters and start the database.', correct: false, dangerous: true, fb: 'Dangerous. Guessed parameters can start the database in a state that loses data or will not open — and a wrong memory or processes setting can take the database down again. Rebuild from the alert log’s non-default values instead.' },
+            { t: 'Delete the alert log — it is only noise.', correct: false, fb: 'Wrong. The alert log is the source for the rebuilt parameter file when there is no autobackup. Deleting it destroys the recovery path.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The SPFILE is restored (or recreated) and the instance has been restarted.',
+          q: 'How do you prove the SPFILE recovery worked?',
+          options: [
+            { t: 'SHOW PARAMETER spfile confirms the SPFILE is in use, and a restart proves the instance reads it.', correct: true, fb: 'Correct. That is the lesson’s verification exactly: the parameter shows the SPFILE in use, and the restart proves the instance reads it.' },
+            { t: 'The database started once — that is enough.', correct: false, fb: 'Wrong. A database can start from a PFILE and look fine while the SPFILE is still missing. Verify the instance is using the SPFILE.' },
+            { t: 'Check the parameter file exists on disk only.', correct: false, fb: 'Wrong. The file existing does not prove the instance is using it. SHOW PARAMETER spfile is the check.' }
+          ] }
+      ],
+      verification: 'SHOW PARAMETER spfile confirms the SPFILE is in use, and a restart proves the instance reads it.',
+      review: 'SPFILE recovery has three paths and the instance state picks one: down with an autobackup (SET DBID, NOMOUNT, RESTORE, shutdown, STARTUP), still running (CREATE SPFILE FROM MEMORY, no backup), or no autobackup (rebuild a PFILE from the alert log’s non-default values). The restart after a restore is not optional — the instance only reads the SPFILE at startup.' },
+    { id: 'ms-archdest-full', title: 'Archive log destination full', severity: 'Sev 1 — database stalling', lesson: '#m1-fra',
+      description: 'The archive log destination is full. The archiver cannot write the next archived log, and a database in ARCHIVELOG mode will eventually stall. The destination is a file-system location, not the FRA — but the stall mechanism is the same, and so is the rule about deleting files by hand.',
+      environment: 'Single-instance Oracle 19c lab in ARCHIVELOG mode. Archived logs go to a file-system destination (LOG_ARCHIVE_DEST). The FRA holds the backups; the archived logs also live in the destination.',
+      symptoms: ['Alert log reports archiving errors.', 'The destination file system is at 100%.', 'The database is stalling — sessions hang waiting for redo to be archived.'],
+      diagnostics: ['Check the destination usage (operating-system disk check on the destination).', 'SHOW PARAMETER log_archive_dest; — which destination is full.', 'REPORT OBSOLETE; in RMAN — what is obsolete and can go.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'Archiving errors in the alert log; the destination file system is at 100%.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Confirm which destination is full and how much space the archived logs need.', correct: true, fb: 'Correct. The destination is configured — confirm which one is full before you act. The FRA lesson’s mechanism is the same (a full area stops archiving), but the area here is the log destination.' },
+            { t: 'Delete the oldest archived logs by hand to make room fast.', correct: false, dangerous: true, fb: 'Dangerous. Deleting archived logs by hand destroys the recovery chain for any log still needed for recovery, and RMAN’s repository still believes the files exist. Space is reclaimed through RMAN, never by hand.' },
+            { t: 'Add more redo log groups.', correct: false, fb: 'Wrong. More redo log groups do not fix a full destination — the archiver still has nowhere to write. The problem is space in the destination, not the number of groups.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'The destination is full of archived logs. Some are already backed up; some are not.',
+          q: 'Which archived logs can be removed?',
+          options: [
+            { t: 'Only what RMAN says is obsolete: archived logs needed for recovery must be backed up first, and removal goes through RMAN (REPORT OBSOLETE / DELETE OBSOLETE).', correct: true, fb: 'Correct. Age does not decide recoverability — the backup and the retention policy do. The FRA lab’s never-by-hand rule applies to recovery files, and archived logs are recovery files.' },
+            { t: 'Any archived log older than a day is safe to delete.', correct: false, fb: 'Wrong. Age does not decide recoverability. A log from yesterday may still be the only copy needed to recover to a point in time. Retention and the backup decide — not the calendar.' },
+            { t: 'The FRA will take over archiving automatically.', correct: false, fb: 'Wrong. The destination is configured; nothing silently takes over. If the destination is full, archiving stops until space is reclaimed or the destination is changed.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The obsolete logs are identified. The destination is still full.',
+          q: 'How do you reclaim the space safely?',
+          options: [
+            { t: 'Back up the archived logs with RMAN, then remove only the obsolete ones through RMAN (REPORT OBSOLETE / DELETE OBSOLETE), and add space or move the destination.', correct: true, fb: 'Correct. Back up first, remove through RMAN so the repository stays consistent, and fix the capacity so it does not fill again.' },
+            { t: 'Delete archived logs by hand from the operating system — they are just old files.', correct: false, dangerous: true, fb: 'Dangerous. Hand-deleted logs leave the RMAN repository believing the files exist, so restores fail — and deleting a log still needed for recovery destroys the recovery chain. The lesson forbids it twice.' },
+            { t: 'Disable archiving so the database stops stalling.', correct: false, fb: 'Wrong. Disabling archiving in ARCHIVELOG mode throws away recoverability — it is not a fix, it is giving up the recovery the database exists to provide.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'Space has been reclaimed through RMAN. The destination has free space.',
+          q: 'How do you prove the incident is over?',
+          options: [
+            { t: 'Archiving resumes (no new errors in the alert log), the destination has free space, and the backup that covers the archived logs is validated.', correct: true, fb: 'Correct. The alert log proves archiving is healthy, the free space proves the destination is usable, and the validated backup proves the recovery chain is good.' },
+            { t: 'The database is running again — that is enough.', correct: false, fb: 'Wrong. Running is not proof: archiving could still be failing silently. Check the alert log and the destination.' },
+            { t: 'Delete the alert log entries about the archiving errors.', correct: false, fb: 'Wrong. Deleting the log hides the evidence. Keep the record of what filled, what was removed, and what was verified.' }
+          ] }
+      ],
+      verification: 'Archiving resumes with no new errors in the alert log; the destination has free space; the backup covering the archived logs is validated.',
+      review: 'A full archive destination stalls the database the same way a full FRA does — the archiver has nowhere to write. The order was: confirm which destination is full, back up the archived logs, remove only what RMAN says is obsolete through RMAN, and fix the capacity. Age never decides what is safe to delete; the backup and the retention policy do.' }
+  ];
+
+  MISSIONS.push(
+    { id: 'ms-dg-apply-lag', title: 'Data Guard apply lag — 2 hours behind', severity: 'Sev 2 — standby behind, window in 3 hours', lesson: '#module-2',
+      description: 'The standby is 2 hours behind the primary and a maintenance window starts in 3 hours — the Module 2 scenario. v$dataguard_stats shows transport lag +00 00:00:00 and apply lag +00 02:00:00.',
+      environment: 'Primary plus physical standby, Data Guard Broker, real-time apply configured. The single-instance lab has no standby — this scenario walks through the diagnostic queries and the example output, as the lag lab does.',
+      symptoms: ['v$dataguard_stats: transport lag +00 00:00:00, apply lag +00 02:00:00.', 'The maintenance window opens in 3 hours.', 'The standby must be caught up before the window.'],
+      diagnostics: ['SELECT * FROM v$dataguard_stats;', 'SELECT dest_id, status, error FROM v$archive_dest_status;', 'DGMGRL SHOW CONFIGURATION; SHOW DATABASE VERBOSE;'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'v$dataguard_stats: transport lag +00 00:00:00, apply lag +00 02:00:00. The maintenance window opens in 3 hours.',
+          q: 'What do you read first, and what do the numbers tell you?',
+          options: [
+            { t: 'Read both lag numbers first — transport vs apply point at different fixes. Transport lag zero with apply lag at two hours means the shipping is fine and the applying is behind.', correct: true, fb: 'Correct. Transport lag is redo not yet shipped; apply lag is redo shipped but not yet applied. Confusing the two points at the wrong fix — the lag lab warns about exactly that.' },
+            { t: 'Restart the apply process immediately — a restart fixes most lag.', correct: false, fb: 'Wrong. Restarting the apply process without knowing why it is behind is a guess, not a diagnosis. Read the numbers first, then the apply rate and the real-time apply setup.' },
+            { t: 'Fail over to the standby now — the primary cannot be trusted with a 2-hour lag.', correct: false, dangerous: true, fb: 'Dangerous. Failing over to a standby that is 2 hours behind, without checking whether it has all the redo, risks data loss. The decision-tree lab lists failing over without checking whether the standby has all the redo as a common error.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'Apply lag confirmed. You check the standby’s apply rate and whether real-time apply is possible. The lesson says standby redo logs are required for real-time apply.',
+          q: 'What do you check about the standby redo logs?',
+          options: [
+            { t: 'Whether standby redo logs exist on the standby, and whether the count follows the rule: one more standby redo log group per thread than the primary has online redo log groups, at the same size.', correct: true, fb: 'Correct. Standby redo logs live on the standby and receive redo as it arrives, so the standby can apply it in real time instead of waiting for archived logs — and they are required for real-time apply and for the higher protection modes. Without them, the standby waits for archived logs.' },
+            { t: 'Whether the primary has standby redo logs — the primary is where real-time apply happens.', correct: false, fb: 'Wrong. Standby redo logs live on the standby, not the primary. They receive redo as it arrives so the standby can apply it in real time.' },
+            { t: 'Nothing — standby redo logs are only needed for switchover, not for apply lag.', correct: false, fb: 'Wrong. The lesson says standby redo logs are required for real-time apply. A standby without them cannot apply in real time, which is an apply-lag cause, not a switchover detail.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The apply problem is understood and being fixed. The maintenance window is still 3 hours away, and the standby must be caught up before it opens.',
+          q: 'What do you do before the window?',
+          options: [
+            { t: 'Fix the applying side, watch apply lag back to 0 seconds, then decide — switchover or failover — with a clear reason and a rollback plan, before the window opens.', correct: true, fb: 'Correct. The lag capstone requires the runbook with verification steps for lag back to 0 seconds, and the module scenario requires the switchover-vs-failover decision with a reason and a rollback plan before the window opens.' },
+            { t: 'Fail over now — a 2-hour lag means the standby can never catch up.', correct: false, dangerous: true, fb: 'Dangerous. A 2-hour apply lag is a problem to fix, not a failover trigger. Failing over to a lagging standby without proving it has the redo risks data loss — and a failover has no simple rollback.' },
+            { t: 'Restart the primary — the standby will catch up faster.', correct: false, fb: 'Wrong. The primary is not the problem: transport lag is zero, so the redo has arrived. Restarting the primary is an outage for no reason.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The applying-side fix is in. The standby is catching up.',
+          q: 'How do you prove the standby has caught up, and what must you decide before the window?',
+          options: [
+            { t: 'Watch apply lag in v$dataguard_stats until it reads 0 seconds, then decide — switchover or failover — with a clear reason and a rollback plan, before the window opens.', correct: true, fb: 'Correct. The lag capstone’s completion criteria are the runbook with verification steps for lag back to 0 seconds, and the module scenario requires the decision with a reason and a rollback plan before the window opens.' },
+            { t: 'Assume it has caught up — the fix was applied, so the lag must be gone.', correct: false, fb: 'Wrong. The lag capstone requires verification steps that prove lag is back to 0 seconds. Assuming it is fixed is not proof.' },
+            { t: 'Check the primary only — if the primary is healthy, the standby must be fine.', correct: false, fb: 'Wrong. The lag lives on the standby. The proof is the standby’s apply lag reading 0 seconds in v$dataguard_stats.' }
+          ] }
+      ],
+      verification: 'Apply lag in v$dataguard_stats reads 0 seconds; the switchover-vs-failover decision is written with a reason and a rollback plan before the window opens.',
+      review: 'Apply lag is a standby-side problem, and the diagnosis stayed on the applying side — transport lag zero, apply rate and real-time apply (standby redo logs), then proof that apply lag is back to 0 seconds before the window. The switchover-vs-failover decision comes after the lag is understood, with a reason and a rollback plan. A failover to a lagging standby is never the shortcut.' },
+    { id: 'ms-instance-down', title: 'Database instance unavailable', severity: 'Sev 1 — database down', lesson: '#module-1',
+      description: 'The database instance is down. SQL Developer cannot connect, and the listener is running — this is not the connectivity mission. The instance crashed; the alert log knows why.',
+      environment: 'Single-instance Oracle 19c lab. The listener is up and lists the service oracle19c-pdb-lab on port 1521. The instance was up yesterday. A known-good backup exists.',
+      symptoms: ['SQL Developer: connection failed — but the listener is running and lists the service.', 'The instance is down (no PMON / SMON).', 'The alert log has entries from the crash.'],
+      diagnostics: ['Read the alert log — the crash reason and the last checkpoint.', 'Check the listener status (it lists the service, so the listener is not the problem).', 'Check the datafiles and control files are present.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'SQL Developer: connection failed. The listener is running and lists the service. The instance is down.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Read the alert log first — the crash reason decides everything that follows.', correct: true, fb: 'Correct. The alert log holds the crash reason and the last checkpoint. A down instance is a symptom; the alert log is the diagnosis.' },
+            { t: 'Restore the database from backup — a down instance means the data is lost.', correct: false, fb: 'Wrong. A down instance is not data loss. The SQL Developer lab says the same about a failed connection: fix the cause before anything else — and a restore is the last resort, not the first step.' },
+            { t: 'Reboot the host — that fixes most database problems.', correct: false, fb: 'Wrong. A reboot is a guess, not a diagnosis. Read the alert log before restarting anything.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'The alert log shows the crash: a background process failed and the instance went down. The datafiles and control files are present and intact.',
+          q: 'What does the crash mean for the recovery?',
+          options: [
+            { t: 'The instance crashed but the files are intact — STARTUP mounts the database and recovers from the redo logs, then opens it. A restore is only needed if recovery fails.', correct: true, fb: 'Correct. A crash restart recovers from the redo logs — that is what instance recovery is. The control-file and datafile restores are for lost files, not for a crash.' },
+            { t: 'STARTUP FORCE NOMOUNT and open with RESETLOGS immediately.', correct: false, fb: 'Wrong. RESETLOGS is for incomplete recovery and control-file restores, not a crash restart. Opening with RESETLOGS here discards redo for no reason.' },
+            { t: 'The listener is the problem — reinstall it.', correct: false, fb: 'Wrong. The listener is running and lists the service. The problem is the instance, not the listener.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The cause is understood and the files are intact. Time to bring the instance back.',
+          q: 'How do you bring it back safely?',
+          options: [
+            { t: 'STARTUP (mount, recover from the redo logs, open) and watch the alert log through the recovery — only if recovery fails do you reach for RMAN restore.', correct: true, fb: 'Correct. Let instance recovery do its job and watch it. The restore is the fallback, not the first action.' },
+            { t: 'Open with RESETLOGS to skip the recovery — it is faster.', correct: false, dangerous: true, fb: 'Dangerous. RESETLOGS without a real need discards redo and can lose committed transactions. It is only for incomplete recovery — never a shortcut past a crash recovery.' },
+            { t: 'Delete the alert log and restart — a clean log means a clean start.', correct: false, fb: 'Wrong. Deleting the alert log hides the crash evidence. The log is the record of what happened and what the recovery did.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The instance is up and the database is open.',
+          q: 'How do you prove the database is really back?',
+          options: [
+            { t: 'The alert log shows a clean open with recovery complete, the connection test succeeds, and SELECT SYSDATE FROM DUAL returns one row.', correct: true, fb: 'Correct. That is the lab’s verification exactly: the connection test succeeds and a query returns a row. Record the result.' },
+            { t: 'The instance is up — that is enough.', correct: false, fb: 'Wrong. An instance can be up while the database is still mounted, not open. Verify the open and the query.' },
+            { t: 'Ping the host — if it answers, the database is available.', correct: false, fb: 'Wrong. A ping proves the host is reachable on the network. It says nothing about the listener, the service or the database.' }
+          ] }
+      ],
+      verification: 'The alert log shows a clean open with recovery complete; the connection test succeeds; SELECT SYSDATE FROM DUAL returns one row.',
+      review: 'A down instance is not data loss — it is a crash, and the alert log knows why. The order was: read the alert log, confirm the files are intact, let STARTUP recover from the redo logs, and verify with the open and a query. RESETLOGS is never a shortcut past a crash recovery.' },
+    { id: 'ms-high-cpu', title: 'High CPU utilisation — which query?', severity: 'Sev 2 — application slow', lesson: '#m3-cloudwatch',
+      description: 'CloudWatch says CPU is high on the RDS instance, and users report the application is slow. CloudWatch tells you something is wrong and how bad it is — it does not tell you which query is responsible.',
+      environment: 'RDS for Oracle instance (Module 3 lab). CloudWatch alarms are set (FreeStorageSpace, CPUUtilization, ReplicaLag). CloudWatch Database Insights is available — the current console experience for RDS.',
+      symptoms: ['CloudWatch: CPUUtilization sustained high.', 'Users report the application is slow.', 'No single query has been identified yet.'],
+      diagnostics: ['CloudWatch Database Insights — database load by wait event and dimension, and the Top SQL contributing to it.', 'The execution plan of the top SQL (Module 4).', 'v$sql by CPU time — the top SQL by CPU (on the lab database).'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'CloudWatch says CPU is high. No query has been identified yet.',
+          q: 'What do you open first?',
+          options: [
+            { t: 'CloudWatch Database Insights — database load by wait event and dimension, and the Top SQL contributing to it. That is what tells you which query or wait is causing it.', correct: true, fb: 'Correct. The lesson’s working order is: CloudWatch tells you something is wrong and how bad it is; Database Insights tells you which query or wait is causing it; the execution plan tells you why.' },
+            { t: 'Restart the RDS instance — high CPU always means the instance is broken.', correct: false, fb: 'Wrong. A restart is a guess that costs an outage and destroys the evidence. Identify the query first.' },
+            { t: 'Increase the instance class immediately.', correct: false, fb: 'Wrong. Sizing up before identifying the query spends money on a problem that may be one bad query — and a bigger instance with the same bad query is still slow, just more expensive.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'Database Insights shows the load is dominated by DB CPU, and one SQL holds most of it.',
+          q: 'What does DB CPU dominating tell you?',
+          options: [
+            { t: 'If DB CPU dominates, sessions are working — find the top SQL by CPU and tune it. If waits dominate, classify them first.', correct: true, fb: 'Correct. That is the Module 4 waits lesson exactly: DB time is DB CPU plus all waits. CPU dominating means the sessions are working — the fix is the top SQL by CPU.' },
+            { t: 'High CPU means the storage is slow — check the disk first.', correct: false, fb: 'Wrong. CPU and I/O point at different fixes. Classify first: CPU dominating means work, not waiting on disk.' },
+            { t: 'The top wait event is always the problem.', correct: false, fb: 'Wrong. The top event must be read with its share of DB time — the AWR lesson’s method is the largest share of DB time, not the first event on the list.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'One SQL is identified as the top CPU consumer. Its plan has not been read yet.',
+          q: 'How do you fix it?',
+          options: [
+            { t: 'Tune the one query the evidence points at — capture its plan, check its statistics, make one change only, and prove it with before-and-after numbers.', correct: true, fb: 'Correct. One query, one change, a before-and-after baseline recorded the same way. That is the tuning method from Module 4.' },
+            { t: 'Kill every session using CPU — that frees the CPU immediately.', correct: false, dangerous: true, fb: 'Dangerous. Killing sessions indiscriminately kills real work and can leave in-flight transactions in an unknown state. The blocking lesson’s rule is the same here: fix the cause, not the sessions.' },
+            { t: 'Add an index to every table the query touches.', correct: false, fb: 'Wrong. The reflex the lesson warns against: most bad tuning starts with “a full table scan is bad, add an index.” Read the plan first, and make one change only.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The change is made. CPU is falling.',
+          q: 'How do you prove the fix worked?',
+          options: [
+            { t: 'CPUUtilization falls back to its normal range, Database Insights shows the load gone, and the query’s before-and-after numbers (elapsed time, logical reads, plan) prove the fix.', correct: true, fb: 'Correct. The CloudWatch number, the Database Insights load, and the query’s own before-and-after baseline — three independent proofs, recorded the same way.' },
+            { t: 'CPU is lower for five minutes — that is enough.', correct: false, fb: 'Wrong. Five minutes is not a baseline. Record the before and after the same way, with the median of more than one run.' },
+            { t: 'The users stopped complaining — that is the proof.', correct: false, fb: 'Wrong. User reports are not measurements. A tuning claim without a before and after is an opinion.' }
+          ] }
+      ],
+      verification: 'CPUUtilization is back in its normal range; Database Insights shows the load gone; the query’s before-and-after numbers (elapsed time, logical reads, plan) prove the fix.',
+      review: 'CloudWatch tells you something is wrong and how bad it is; Database Insights tells you which query or wait is causing it; the execution plan tells you why. The order was: identify the top SQL by CPU, read its plan, make one change only, and prove it with a before-and-after baseline. Sizing up or killing sessions would have spent money or work without fixing the query.' },
+    { id: 'ms-slow-sql', title: 'Slow SQL — 2 seconds to 2 minutes', severity: 'Sev 2 — application slow', lesson: '#module-4',
+      description: 'One query went from 2 seconds to 2 minutes. The app team blames the database, the database team blames the app. The Module 4 scenario.',
+      environment: 'Single-instance Oracle 19c lab. The query ran in 2 seconds yesterday and 2 minutes today, on the same data.',
+      symptoms: ['One query went from 2 seconds to 2 minutes.', 'Nobody has yet shown which query is the expensive one.', 'The plan has not been read yet.'],
+      diagnostics: ['SELECT … FROM v$sql ORDER BY elapsed_time DESC — the top SQL by elapsed time.', 'DBMS_XPLAN.DISPLAY_CURSOR with ALLSTATS LAST — E-Rows vs A-Rows per step.', 'last_analyzed and the stale flag for the table’s statistics.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'One query went from 2 seconds to 2 minutes. Nobody has yet shown which query is the expensive one.',
+          q: 'What do you do first?',
+          options: [
+            { t: 'Find the top SQL by elapsed time in v$sql (ORDER BY elapsed_time DESC) and confirm this query is the expensive one before tuning it.', correct: true, fb: 'Correct. The slow-query lab warns about tuning the wrong query: check v$sql elapsed time first and confirm this query is the expensive one. The AWR lab’s method is the same — start with the largest share of DB time.' },
+            { t: 'Add an index to the tables the query touches — a slow query always needs an index.', correct: false, fb: 'Wrong. Adding an index before reading the plan is the reflex the lesson warns against: most bad tuning starts with “a full table scan is bad, add an index.” Find the culprit query with evidence first.' },
+            { t: 'Blame the app team — the database was fast yesterday.', correct: false, fb: 'Wrong. Blame is not a diagnosis. The module scenario says the job is to find the culprit query with evidence — AWR, execution plan, wait events — fix it, and prove the fix with before and after numbers.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'v$sql confirms it: one SQL ID holds most of the elapsed time. The plan has not been read yet.',
+          q: 'What do you capture next, and what are you looking for?',
+          options: [
+            { t: 'The plan with DBMS_XPLAN.DISPLAY_CURSOR using ALLSTATS LAST, and compare estimated rows (E-Rows) with actual rows (A-Rows) per step — a large gap means the optimizer’s guess about the data was wrong.', correct: true, fb: 'Correct. The plan-analysis topic says to read the plan with ALLSTATS LAST after the query has run, and a large gap between estimated and actual rows means the optimizer’s guess was wrong — usually because statistics are stale or missing.' },
+            { t: 'The plan cost — the cost column proves whether the plan is good.', correct: false, fb: 'Wrong. Cost alone never proves a plan is good: it is the optimizer’s internal estimate, not a measurement. The evidence is estimated vs actual rows, logical reads, and elapsed time.' },
+            { t: 'The alert log — a slow query always leaves an error there.', correct: false, fb: 'Wrong. A slow query is not an error and leaves no alert-log entry. The evidence is the plan (E-Rows vs A-Rows), the logical reads and the elapsed time.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The plan shows E-Rows 10 against A-Rows 100,000 on one step. The statistics for the table have not been checked.',
+          q: 'What do you check, and what do you change?',
+          options: [
+            { t: 'Check last_analyzed and the stale flag; if the statistics are stale, gather them with DBMS_STATS, then make one change only and record the before and after numbers (elapsed time, logical reads, plan) the same way.', correct: true, fb: 'Correct. Stale statistics are the most common cause of a plan changing for no visible reason, and the check is last_analyzed and the stale flag. The tuning proof is the before/after baseline: the same query, the same data, one change, median of more than one run.' },
+            { t: 'Drop the index the old plan used, so the optimizer is forced to pick a new one.', correct: false, dangerous: true, fb: 'Dangerous. Dropping an index in production without proof destroys the access path other queries depend on — and if the new plan is worse, the rollback is a rebuild under pressure. Change one thing with evidence, and keep the rollback (drop the new index) in hand.' },
+            { t: 'Change the index and gather statistics at the same time, then re-run — two fixes are better than one.', correct: false, fb: 'Wrong. A comparison is only honest if one thing changed. The lab says to make one change only (an index, or fresh statistics — not both), re-run, and record the after numbers the same way.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'One change was made and the query was re-run.',
+          q: 'How do you prove the tuning change actually helped?',
+          options: [
+            { t: 'The before/after baseline: the same query, the same data, one change, median of more than one run — elapsed time, logical reads, plan.', correct: true, fb: 'Correct. A comparison is only honest if one thing changed, and the lab requires the median of more than one run. A tuning claim without a before and after is an opinion.' },
+            { t: 'One run after the change was faster — that is proof.', correct: false, fb: 'Wrong. One run is noise — caching, load and timing all vary. The lab requires the median of more than one run, recorded the same way.' },
+            { t: 'The plan looks better — that is enough.', correct: false, fb: 'Wrong. A plan that looks better without measured numbers is an opinion. The proof is elapsed time, logical reads and the plan, before and after.' }
+          ] }
+      ],
+      verification: 'The before/after baseline: the same query, the same data, one change, median of more than one run — elapsed time, logical reads, plan — all recorded the same way.',
+      review: 'Slow-SQL diagnosis is evidence in order — top SQL by elapsed time in v$sql, the plan with E-Rows vs A-Rows (DISPLAY_CURSOR, ALLSTATS LAST), the statistics check (last_analyzed, stale flag), one change only, and a before/after baseline recorded the same way. A tuning claim without a before and after is an opinion — and dropping an index without proof is how a slow query becomes an outage.' },
+    { id: 'ms-rds-failover', title: 'RDS failover — primary unreachable', severity: 'Sev 1 — database unreachable', lesson: '#m3-rds',
+      description: 'The RDS primary is unreachable. Multi-AZ is on, so a synchronous standby waits in a different Availability Zone. RDS will fail over to it — but the failover is not instant, and the application must reconnect.',
+      environment: 'RDS for Oracle instance with Multi-AZ on (Module 3 lab). The DNS endpoint stays the same across a failover. CloudWatch alarms are set (FreeStorageSpace, CPUUtilization, ReplicaLag).',
+      symptoms: ['The application cannot reach the primary.', 'The RDS console shows the instance in a failover state (or the failover has completed).', 'Users see a short interruption, then the application reconnects — or it does not.'],
+      diagnostics: ['aws rds describe-db-instances — the instance status and endpoint.', 'CloudWatch: CPUUtilization, FreeStorageSpace, DatabaseConnections, ReplicaLag.', 'The application connection string and the endpoint it uses.'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'The application cannot reach the primary. The console shows a failover in progress.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'Check the RDS console and the instance status first — is this a failover in progress, a failed instance, or a networking problem?', correct: true, fb: 'Correct. The status decides the response: a failover in progress means wait and verify; a networking problem means the security group; a failed instance means the recovery path. Check before you act.' },
+            { t: 'Restore from a snapshot immediately — the database is lost.', correct: false, fb: 'Wrong. Multi-AZ failover is the designed path; a snapshot restore is a different recovery with data loss back to the snapshot point. Do not reach for the restore while the failover is working.' },
+            { t: 'Restart the application servers — the database will follow.', correct: false, fb: 'Wrong. The database is the problem, not the application servers. Restarting them destroys the evidence of which connections failed and when.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'Multi-AZ is on. The standby is synchronous, in a different Availability Zone.',
+          q: 'What does Multi-AZ actually do here — and what does it not do?',
+          options: [
+            { t: 'Multi-AZ keeps a synchronous standby in a different Availability Zone: on failure RDS fails over to it and the DNS endpoint stays the same, so applications reconnect without a configuration change — but the failover is not instant, there is a short interruption.', correct: true, fb: 'Correct. That is the lesson exactly: same endpoint, short interruption, synchronous standby. It protects against an Availability Zone or host failure only.' },
+            { t: 'Failover is instant and no transaction is lost.', correct: false, fb: 'Wrong. The failover is not instant — there is a short interruption, and the application must reconnect. The standby is synchronous, so committed transactions are preserved, but the interruption is real.' },
+            { t: 'Multi-AZ protects against a dropped table.', correct: false, fb: 'Wrong. Multi-AZ is high availability, not a backup: it does not protect against a dropped table, a bad deployment, a region-wide event or a logic error. Those need backups and snapshots.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The failover has completed. The new primary is up in the console.',
+          q: 'What do you do now?',
+          options: [
+            { t: 'Let the managed failover complete, confirm the new primary in the console, verify the application reconnects through the same endpoint, then check ReplicaLag and the CloudWatch alarms.', correct: true, fb: 'Correct. Confirm the new primary, verify the application through the unchanged endpoint, then check the replication and alarms. The endpoint staying the same is what makes the reconnect work.' },
+            { t: 'Delete the old primary’s snapshots before verifying the new primary works — they are taking up space.', correct: false, dangerous: true, fb: 'Dangerous. Deleting the recovery evidence before proving the new primary is good removes the rollback. Snapshots are the backup — verify first, clean up after, and only what you no longer need.' },
+            { t: 'Point the application at the standby’s old address by hand.', correct: false, fb: 'Wrong. The endpoint stays the same across a failover — that is the point of it. Hand-editing connection strings is the wrong fix and breaks the next failover.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The application has reconnected and is running against the new primary.',
+          q: 'How do you prove the failover is complete and healthy?',
+          options: [
+            { t: 'The application is running against the new primary, the endpoint is unchanged, ReplicaLag is back to normal, and the failover is recorded with its timings.', correct: true, fb: 'Correct. Running application, unchanged endpoint, healthy replication, and the timings recorded — that is the verification and the incident record in one.' },
+            { t: 'The console says the failover finished — that is enough.', correct: false, fb: 'Wrong. The console finishing the failover does not prove the application is working. Verify the application and the replication.' },
+            { t: 'The application worked once — that is proof.', correct: false, fb: 'Wrong. One connection is not a verified service. Check the application, the endpoint and ReplicaLag together.' }
+          ] }
+      ],
+      verification: 'The application is running against the new primary; the endpoint is unchanged; ReplicaLag is back to normal; the failover is recorded with its timings.',
+      review: 'Multi-AZ failover is a managed action, not a manual one: the standby is synchronous, the endpoint stays the same, and the application reconnects after a short interruption. The order was: check the status, let the failover complete, verify the application through the unchanged endpoint, then check replication and alarms. Multi-AZ is high availability, not a backup — and the snapshots are the rollback, not the clutter.' },
+    { id: 'ms-connectivity', title: 'Database connectivity failure — RDS unreachable', severity: 'Sev 2 — application cannot connect', lesson: '#m3-network',
+      description: 'The application cannot reach RDS. The instance is healthy — most “the database is down” calls on RDS are networking calls: the security group, the subnet or the endpoint is wrong.',
+      environment: 'RDS for Oracle instance (Module 3 lab) in a VPC: DB subnet group, security group on port 1521, endpoint in the console. The instance itself is running.',
+      symptoms: ['The application cannot connect to the RDS endpoint.', 'The RDS console shows the instance as available.', 'No error has been read from the database itself — only “connection failed”.'],
+      diagnostics: ['The security group: does it allow port 1521, and from which source?', 'The subnet placement and the DB subnet group.', 'The endpoint — is the application using the right one?'],
+      stages: [
+        { cat: 'process', label: 'Troubleshooting process', evidence: 'The application cannot connect. The console shows the instance as available.',
+          q: 'What do you check first?',
+          options: [
+            { t: 'The security group first (does it allow port 1521, and from which source — the application or lab host only, never 0.0.0.0/0), then the subnet placement and the DB subnet group, then the endpoint.', correct: true, fb: 'Correct. That is the lesson’s order exactly: security group, subnet placement, endpoint. Most “the database is down” calls on RDS are networking calls.' },
+            { t: 'Restore the database — a failed connection means the data is lost.', correct: false, fb: 'Wrong. A failed connection is usually a listener, network or service-name problem, not data loss. The instance is healthy in the console — the problem is the path to it.' },
+            { t: 'Reboot the RDS instance.', correct: false, fb: 'Wrong. The instance is healthy. Rebooting it is an outage for no reason, and it does not fix a security group.' }
+          ] },
+        { cat: 'accuracy', label: 'Technical accuracy', evidence: 'The security group allows port 1521 — but only from the wrong source. The application host is not in the allowed range.',
+          q: 'What does that tell you?',
+          options: [
+            { t: 'Most RDS connectivity failures are networking: security group, subnet placement, endpoint — in that order. The fix is the rule, not the database.', correct: true, fb: 'Correct. The instance is healthy; the path to it is not. The security group is the most common cause, and the source range is the detail that matters.' },
+            { t: 'The database must be down — the console is lying.', correct: false, fb: 'Wrong. The console is not lying: the instance is available and the security group is the problem. Trust the evidence in order.' },
+            { t: 'The password is wrong — change it.', correct: false, fb: 'Wrong. A wrong password gives an authentication error, not a connection failure. The evidence here is the security group rule.' }
+          ] },
+        { cat: 'safety', label: 'Safe recovery decisions', evidence: 'The cause is confirmed: the security group does not allow the application host on port 1521.',
+          q: 'How do you fix it safely?',
+          options: [
+            { t: 'Fix the security group to allow port 1521 from the application host only, then re-test the connection.', correct: true, fb: 'Correct. The application host only — the least-privilege fix. Re-test the connection after the change.' },
+            { t: 'Open the security group to 0.0.0.0/0 — that fixes every connection problem.', correct: false, dangerous: true, fb: 'Dangerous. Opening the database port to the whole internet “fixes” the connection by exposing the database to everyone. The lesson says never 0.0.0.0/0 — the rule allows the application host only.' },
+            { t: 'Move the database to a public subnet so it is reachable.', correct: false, fb: 'Wrong. A public subnet is not the fix for a security-group rule — it makes the exposure worse. Fix the rule, not the network placement.' }
+          ] },
+        { cat: 'verification', label: 'Verification', evidence: 'The security group now allows the application host on port 1521.',
+          q: 'How do you prove the connectivity is fixed — and still safe?',
+          options: [
+            { t: 'The application connects through the endpoint, the smoke tests pass, and the security group still allows port 1521 only from the application host.', correct: true, fb: 'Correct. The connection works and the rule is still least-privilege — both halves of the verification matter.' },
+            { t: 'The connection worked once — that is enough.', correct: false, fb: 'Wrong. One connection is not a verified service — and it says nothing about whether the rule is still safe. Check the connection and the rule.' },
+            { t: 'Ping the endpoint — if it answers, the database is available.', correct: false, fb: 'Wrong. A ping proves network reachability, nothing about the database. The proof is the application connecting and the smoke tests passing.' }
+          ] }
+      ],
+      verification: 'The application connects through the endpoint; the smoke tests pass; the security group still allows port 1521 only from the application host.',
+      review: 'On RDS, “the database is down” is usually a networking call: security group, subnet placement, endpoint — in that order. The order was: check the security group first, fix the rule to the application host only, then verify the connection and the rule together. Opening the port to the world is never the fix.' }
+  );
+
+  var MISSION_BY_ID = {};
+  MISSIONS.forEach(function (m) { MISSION_BY_ID[m.id] = m; });
+
+  // Score one mission from the options the learner picked (one per stage).
+  // Correct = full category points; wrong = 0; dangerous = minus the
+  // penalty. Total is clamped to 0..100. Returns the score, the per
+  // category breakdown and how many dangerous actions were picked.
+  function msScore(picks) {
+    var breakdown = { process: 0, accuracy: 0, safety: 0, verification: 0 };
+    var dangerous = 0;
+    var total = 0;
+    picks.forEach(function (pick) {
+      var stage = pick.stage;
+      if (!stage) return;
+      if (pick.dangerous) { dangerous++; total -= MISSION_DANGER_PENALTY; }
+      else if (pick.correct) {
+        var pts = MISSION_POINTS[stage.cat] || 0;
+        breakdown[stage.cat] += pts;
+        total += pts;
+      }
+    });
+    if (total < 0) total = 0;
+    if (total > 100) total = 100;
+    return { score: total, breakdown: breakdown, dangerous: dangerous };
+  }
+
+  var msRuntime = {};
+
+  function msUpdateSummary() {
+    var n = 0;
+    MISSIONS.forEach(function (m) {
+      if (state.missions && state.missions[m.id] && state.missions[m.id].completed) n++;
+    });
+    var s = document.getElementById('mission-summary');
+    if (s) s.textContent = n + ' of ' + MISSIONS.length + ' missions completed.';
+  }
+
+  function renderMissions() {
+    var list = document.getElementById('mission-list');
+    if (!list) return;
+    if (!state.missions || typeof state.missions !== 'object') state.missions = {};
+    list.innerHTML = '';
+    MISSIONS.forEach(function (m) {
+      var art = el('article', 'sim-scenario ms-mission');
+      art.setAttribute('data-mission', m.id);
+      art.appendChild(el('h3', null, esc(m.title) + ' <span class="sim-badge">SIMULATION — not a live system</span>'));
+      art.appendChild(el('p', null, '<strong>Severity:</strong> ' + esc(m.severity) + ' · <strong>Based on:</strong> <a href="' + m.lesson + '">' + esc(m.lesson.replace('#', '')) + '</a>'));
+      art.appendChild(el('p', null, esc(m.description)));
+      art.appendChild(el('p', null, '<strong>Environment:</strong> ' + esc(m.environment)));
+      var sym = el('ul', 'ms-symptoms');
+      m.symptoms.forEach(function (s) { sym.appendChild(el('li', null, esc(s))); });
+      art.appendChild(el('p', null, '<strong>Initial symptoms:</strong>'));
+      art.appendChild(sym);
+      art.appendChild(el('p', null, '<strong>Diagnostic commands available:</strong>'));
+      var diag = el('ul', 'ms-diagnostics');
+      m.diagnostics.forEach(function (d) { diag.appendChild(el('li', null, '<code>' + esc(d) + '</code>')); });
+      art.appendChild(diag);
+      art.appendChild(el('p', 'hint', 'Scoring: technical accuracy 40 · safe recovery decisions 30 · troubleshooting process 20 · verification 10. A dangerous action costs 15 points.'));
+      var status = el('p', 'sim-status hint');
+      status.setAttribute('aria-live', 'polite');
+      art.appendChild(status);
+      var body = el('div', 'sim-body');
+      art.appendChild(body);
+      var start = el('button', 'quiz-btn sim-start', 'Start mission');
+      start.type = 'button';
+      start.addEventListener('click', function () { msStart(m, art, body, status, start); });
+      art.appendChild(start);
+      list.appendChild(art);
+      msUpdateStatus(m, status);
+    });
+    msUpdateSummary();
+  }
+
+  function msUpdateStatus(m, statusEl) {
+    if (!statusEl) return;
+    var r = state.missions && state.missions[m.id];
+    statusEl.textContent = (r && r.completed)
+      ? ('Completed — best score ' + r.score + ' / 100' + (r.dangerous ? (' · ' + r.dangerous + ' dangerous action' + (r.dangerous === 1 ? '' : 's') + ' taken') : ' · no dangerous actions') + (r.date ? ' (' + r.date.slice(0, 10) + ')' : '') + '.')
+      : 'Not completed yet.';
+  }
+
+  function msStart(m, art, body, statusEl, startBtn) {
+    msRuntime[m.id] = { stage: 0, picks: [], stageDone: false };
+    startBtn.hidden = true;
+    msRenderStage(m, art, body, statusEl, startBtn);
+  }
+
+  function msRenderStage(m, art, body, statusEl, startBtn) {
+    var rt = msRuntime[m.id];
+    body.innerHTML = '';
+    if (rt.stage >= m.stages.length) return;
+    var st = m.stages[rt.stage];
+    var stageEl = el('div', 'sim-stage');
+    stageEl.appendChild(el('p', 'sim-step', '<strong>Decision ' + (rt.stage + 1) + ' of ' + m.stages.length + ' — ' + esc(st.label) + ' (' + MISSION_POINTS[st.cat] + ' points).</strong>'));
+    stageEl.appendChild(el('p', 'sim-evidence', '<strong>Evidence:</strong> ' + esc(st.evidence)));
+    stageEl.appendChild(el('p', 'sim-q', '<strong>' + esc(st.q) + '</strong>'));
+    var fb = el('div', 'sim-feedback');
+    fb.setAttribute('aria-live', 'polite');
+    var optsBox = el('div', 'sim-options');
+    st.options.forEach(function (opt) {
+      var b = el('button', 'quiz-btn sim-opt', esc(opt.t));
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        if (rt.stageDone) return;
+        rt.stageDone = true;
+        rt.picks.push({ mission: m.id, stage: st, correct: !!opt.correct, dangerous: !!opt.dangerous });
+        if (opt.dangerous) {
+          fb.innerHTML = '<p class="quiz-verdict quiz-wrong"><strong>Dangerous action — 15 points lost.</strong> ' + esc(opt.fb) + '</p>';
+        } else if (opt.correct) {
+          fb.innerHTML = '<p class="quiz-verdict quiz-correct"><strong>Correct — +' + MISSION_POINTS[st.cat] + ' points.</strong> ' + esc(opt.fb) + '</p>';
+        } else {
+          fb.innerHTML = '<p class="quiz-verdict quiz-wrong"><strong>Not the right step.</strong> ' + esc(opt.fb) + '</p>';
+        }
+        Array.prototype.slice.call(optsBox.querySelectorAll('button')).forEach(function (x) { x.disabled = true; });
+        var next = el('button', 'quiz-btn sim-next', rt.stage + 1 >= m.stages.length ? 'Finish — see the debrief and score' : 'Continue to decision ' + (rt.stage + 2));
+        next.type = 'button';
+        next.addEventListener('click', function () {
+          rt.stage++;
+          rt.stageDone = false;
+          if (rt.stage >= m.stages.length) msFinish(m, art, body, statusEl, startBtn);
+          else msRenderStage(m, art, body, statusEl, startBtn);
+        });
+        stageEl.appendChild(next);
+      });
+      optsBox.appendChild(b);
+    });
+    stageEl.appendChild(optsBox);
+    stageEl.appendChild(fb);
+    body.appendChild(stageEl);
+  }
+
+  function msFinish(m, art, body, statusEl, startBtn) {
+    var rt = msRuntime[m.id];
+    var result = msScore(rt.picks);
+    body.innerHTML = '';
+    var deb = el('div', 'sim-debrief');
+    deb.appendChild(el('p', 'quiz-verdict ' + (result.score >= 70 ? 'quiz-correct' : 'quiz-wrong'), '<strong>Mission complete — ' + result.score + ' / 100.</strong>' + (result.dangerous ? ' ' + result.dangerous + ' dangerous action' + (result.dangerous === 1 ? '' : 's') + ' taken — each cost 15 points.' : ' No dangerous actions.')));
+    var bd = el('ul', 'ms-breakdown');
+    bd.appendChild(el('li', null, 'Technical accuracy: ' + result.breakdown.accuracy + ' / 40'));
+    bd.appendChild(el('li', null, 'Safe recovery decisions: ' + result.breakdown.safety + ' / 30'));
+    bd.appendChild(el('li', null, 'Troubleshooting process: ' + result.breakdown.process + ' / 20'));
+    bd.appendChild(el('li', null, 'Verification: ' + result.breakdown.verification + ' / 10'));
+    deb.appendChild(bd);
+    deb.appendChild(el('p', null, '<strong>Verification:</strong> ' + esc(m.verification)));
+    deb.appendChild(el('p', null, '<strong>Post-incident review:</strong> ' + esc(m.review)));
+    deb.appendChild(el('p', null, '<a href="' + m.lesson + '">Back to the module this mission is based on</a>'));
+    body.appendChild(deb);
+    if (!state.missions) state.missions = {};
+    var prev = state.missions[m.id];
+    var best = prev && prev.completed ? Math.max(prev.score, result.score) : result.score;
+    state.missions[m.id] = { completed: true, score: best, breakdown: result.breakdown, dangerous: result.dangerous, date: new Date().toISOString() };
+    save(state);
+    msUpdateStatus(m, statusEl);
+    msUpdateSummary();
+    startBtn.hidden = false;
+    startBtn.textContent = 'Run this mission again';
+  }
+
+  // ==========================================================================
+  // === WORKSTREAM D — GLOBAL SEARCH (2026-11-29) ===
+  // One search box in the sidebar (plus / or Ctrl+K to focus). The index
+  // is built at load from the page itself — lesson headings, the command
+  // reference, glossary terms, interview questions, resources, simulator
+  // and mission titles, playground exercises — so it can never go stale
+  // against the content. Results link to existing anchors; the sidebar
+  // navigation is untouched. Keyboard: / or Ctrl+K focuses, ArrowUp /
+  // ArrowDown move through results, Enter navigates, Escape closes.
+  // ==========================================================================
+
+  var SEARCH_MAX_RESULTS = 8;
+
+  // Word-based matching: a query word matches a haystack token if it is
+  // the whole token or a prefix of it ("backup" matches "backups", "lag"
+  // matches "lag"). Plain substring matching was wrong here: "FRA" matched
+  // "Infrastructure" in unrelated resource titles.
+  function searchTokens(s) {
+    return s.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 0; });
+  }
+  function wordMatches(tokens, q) {
+    return tokens.some(function (t) { return t === q || t.indexOf(q) === 0; });
+  }
+
+  function buildSearchIndex() {
+    var items = [];
+    function add(type, title, href, text) {
+      if (!title) return;
+      items.push({ type: type, title: title, href: href, tokens: searchTokens(title + ' ' + (text || '')), titleTokens: searchTokens(title) });
+    }
+    // Lessons: the heading text is the signal (a section-prefix snippet
+    // made every heading in a module match the module's intro words).
+    document.querySelectorAll('main section.card').forEach(function (sec) {
+      var id = sec.id;
+      if (!id) return;
+      sec.querySelectorAll('h2, h3, h4').forEach(function (h) {
+        var t = h.textContent.replace(/\s+/g, ' ').trim();
+        if (t) add('Lesson', t, '#' + id, '');
+      });
+    });
+    // Commands (JS data — the reference itself).
+    COMMANDS.forEach(function (c) {
+      add('Command', c.name, '#command-reference', c.syntax + ' ' + c.purpose + ' ' + c.module + ' ' + c.env);
+    });
+    // Glossary terms (static HTML).
+    document.querySelectorAll('.glossary-list dt').forEach(function (dt) {
+      var dd = dt.nextElementSibling;
+      add('Glossary', dt.textContent.trim(), '#glossary', dd ? dd.textContent : '');
+    });
+    // Interview questions (static HTML, including the new Automation set).
+    document.querySelectorAll('.interview-q summary').forEach(function (s) {
+      add('Interview', s.textContent.trim(), '#interview-prep', s.parentNode.textContent.replace(/\s+/g, ' ').slice(0, 300));
+    });
+    // Resources (static HTML).
+    document.querySelectorAll('.resource-list a').forEach(function (a) {
+      add('Resource', a.textContent.trim(), '#resources', a.parentNode.textContent);
+    });
+    // Simulator + Mission Center titles.
+    SIMULATOR.forEach(function (sc) { add('Simulator', sc.title, '#simulator', sc.setup); });
+    MISSIONS.forEach(function (m) { add('Mission', m.title, '#missions', m.description); });
+    // Playground exercises.
+    PG_EXERCISES.forEach(function (e) { add('Playground', e.title, '#playground', e.task); });
+    PG_EXAMPLES.forEach(function (e) { add('Playground', e.title, '#playground', e.note); });
+    return items;
+  }
+
+  function searchIndex(items, q) {
+    var words = searchTokens(q);
+    if (!words.length) return [];
+    var scored = [];
+    items.forEach(function (it) {
+      var ok = words.every(function (w) { return wordMatches(it.tokens, w); });
+      if (!ok) return;
+      var titleScore = words.every(function (w) { return wordMatches(it.titleTokens, w); }) ? 0 : 1;
+      scored.push({ it: it, rank: titleScore });
+    });
+    scored.sort(function (a, b) { return a.rank - b.rank; });
+    // Cap 2 per type so one kind of result cannot squeeze every other
+    // kind out of the 8 slots (a query like "FRA" matches lessons,
+    // glossary, interview, missions and playground titles alike).
+    var perType = {};
+    var out = [];
+    scored.forEach(function (s) {
+      var n = perType[s.it.type] || 0;
+      if (out.length < SEARCH_MAX_RESULTS && n < 2) { out.push(s.it); perType[s.it.type] = n + 1; }
+    });
+    if (out.length < SEARCH_MAX_RESULTS) {
+      scored.forEach(function (s) {
+        if (out.length >= SEARCH_MAX_RESULTS) return;
+        if (out.indexOf(s.it) === -1) out.push(s.it);
+      });
+    }
+    return out;
+  }
+
+  function initGlobalSearch() {
+    var input = document.getElementById('globalSearch');
+    var panel = document.getElementById('globalSearchResults');
+    if (!input || !panel) return;
+    var items = buildSearchIndex();
+    var results = [];
+    var active = -1;
+
+    function close() {
+      panel.hidden = true;
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      results = [];
+      active = -1;
+    }
+    function render() {
+      panel.innerHTML = '';
+      if (!results.length) {
+        var none = el('p', 'search-empty', 'No matches — try a shorter word, for example “backup”, “lag” or “FRA”.');
+        panel.appendChild(none);
+      }
+      results.forEach(function (it, i) {
+        var b = el('button', 'search-result' + (i === active ? ' search-active' : ''), '');
+        b.type = 'button';
+        b.id = 'search-result-' + i;
+        b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', i === active ? 'true' : 'false');
+        b.innerHTML = '<span class="search-type">' + esc(it.type) + '</span> ' + esc(it.title);
+        b.addEventListener('click', function () { go(it); });
+        panel.appendChild(b);
+      });
+      panel.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+      if (active >= 0) input.setAttribute('aria-activedescendant', 'search-result-' + active);
+      else input.removeAttribute('aria-activedescendant');
+    }
+    function go(it) {
+      close();
+      input.value = '';
+      if (it.href) window.location.hash = it.href;
+      if (isMobileNav()) closeDrawer();
+      var target = document.querySelector(it.href);
+      if (target) {
+        target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
+    }
+    input.addEventListener('input', function () {
+      var q = input.value.trim();
+      if (q.length < 2) { close(); return; }
+      results = searchIndex(items, q);
+      active = -1;
+      render();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (panel.hidden) return;
+        e.preventDefault();
+        var dir = e.key === 'ArrowDown' ? 1 : -1;
+        active = results.length ? (active + dir + results.length) % results.length : -1;
+        render();
+      } else if (e.key === 'Enter') {
+        if (active >= 0 && results[active]) { e.preventDefault(); go(results[active]); }
+        else if (results.length === 1) { e.preventDefault(); go(results[0]); }
+      } else if (e.key === 'Escape') {
+        close();
+        input.blur();
+      }
+    });
+    input.addEventListener('blur', function () {
+      // Let a click on a result land before the panel closes.
+      setTimeout(function () { if (document.activeElement !== input) close(); }, 150);
+    });
+    document.addEventListener('keydown', function (e) {
+      var tag = (e.target && e.target.tagName) || '';
+      var typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable);
+      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault();
+        if (isMobileNav()) openDrawer();
+        input.focus();
+        input.select();
+      }
+    });
+  }
+
+  // ==========================================================================
+  // === WORKSTREAM D — INTERVIEW PREP UPGRADE (2026-11-29) ===
+  // The questions themselves are untouched (static HTML, now tagged with
+  // data-topic per question). This adds: topic filter chips, a random
+  // question picker, and a per-question “Confident” mark stored in
+  // state.interview (new top-level key only): { qid: { confident } }.
+  // qid is a slug of the question text, so it is stable across loads.
+  // ==========================================================================
+
+  function interviewQid(summaryText) {
+    return summaryText.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  }
+
+  function initInterviewUpgrade() {
+    var section = document.getElementById('interview-prep');
+    if (!section) return;
+    if (!state.interview || typeof state.interview !== 'object') state.interview = {};
+    var questions = Array.prototype.slice.call(section.querySelectorAll('.interview-q'));
+    if (!questions.length) return;
+
+    // Confident toggle on every question (button added after the model
+    // answer; state survives reloads).
+    questions.forEach(function (q) {
+      var summary = q.querySelector('summary');
+      if (!summary) return;
+      var qid = interviewQid(summary.textContent);
+      q.setAttribute('data-qid', qid);
+      var btn = el('button', 'interview-confident', '');
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', (state.interview[qid] && state.interview[qid].confident) ? 'true' : 'false');
+      function paint() {
+        var conf = !!(state.interview[qid] && state.interview[qid].confident);
+        btn.textContent = conf ? '✓ Confident — can answer out loud' : 'Mark as confident';
+        btn.setAttribute('aria-pressed', conf ? 'true' : 'false');
+        btn.classList.toggle('is-confident', conf);
+      }
+      btn.addEventListener('click', function () {
+        var conf = !(state.interview[qid] && state.interview[qid].confident);
+        if (!state.interview[qid]) state.interview[qid] = {};
+        state.interview[qid].confident = conf;
+        save(state);
+        paint();
+        updateInterviewCounts();
+      });
+      paint();
+      q.appendChild(btn);
+    });
+
+    var countEl = document.getElementById('interview-count');
+    function updateInterviewCounts() {
+      if (!countEl) return;
+      var total = questions.length;
+      var conf = 0;
+      questions.forEach(function (q) {
+        var qid = q.getAttribute('data-qid');
+        if (state.interview[qid] && state.interview[qid].confident) conf++;
+      });
+      countEl.textContent = conf + ' of ' + total + ' questions marked confident. Filter by topic above, or use “Random question” for mock practice.';
+    }
+
+    // Topic filter chips: hide questions (and any heading whose questions
+    // are all hidden) that do not match the chosen topic.
+    var chips = document.getElementById('interviewFilters');
+    function applyFilter(topic) {
+      questions.forEach(function (q) {
+        q.hidden = topic !== 'all' && q.getAttribute('data-topic') !== topic;
+      });
+      section.querySelectorAll('h3').forEach(function (h) {
+        var next = h.nextElementSibling;
+        var anyVisible = false;
+        while (next && next.tagName !== 'H3') {
+          if (next.classList && next.classList.contains('interview-q') && !next.hidden) anyVisible = true;
+          next = next.nextElementSibling;
+        }
+        h.hidden = !anyVisible && topic !== 'all';
+      });
+      if (chips) {
+        chips.querySelectorAll('.chip').forEach(function (c) {
+          c.classList.toggle('chip-active', c.getAttribute('data-filter') === topic);
+        });
+      }
+      updateInterviewCounts();
+    }
+    if (chips) {
+      chips.querySelectorAll('.chip').forEach(function (c) {
+        c.addEventListener('click', function () { applyFilter(c.getAttribute('data-filter')); });
+      });
+    }
+
+    // Random question: pick one visible question, open it, scroll to it.
+    var randomBtn = document.getElementById('interviewRandom');
+    if (randomBtn) {
+      randomBtn.addEventListener('click', function () {
+        var visible = questions.filter(function (q) { return !q.hidden; });
+        if (!visible.length) return;
+        var pick = visible[Math.floor(Math.random() * visible.length)];
+        pick.open = true;
+        pick.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        var sum = pick.querySelector('summary');
+        if (sum) sum.focus();
+      });
+    }
+
+    updateInterviewCounts();
+  }
+
   // ---- Phase 7 init (runs after the existing wiring, before updateProgress). ----
   renderKnowledgeChecks();
   renderAssessments();
@@ -2662,6 +5261,13 @@
   renderCommandReference();
   renderSimulator();
   initPortfolio();
+  initWorkstreamC();
+  // ---- Workstream D init (2026-11-29). Missions render before the search
+  // index is built, so mission titles are searchable. ----
+  initPlayground();
+  renderMissions();
+  initGlobalSearch();
+  initInterviewUpgrade();
 
   updateProgress();
 })();
