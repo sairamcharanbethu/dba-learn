@@ -16,7 +16,7 @@ Each module has: a real-world scenario, what to learn, how to learn, embedded vi
 
 - Oracle 19c lab on Windows PC charan, ORCL CDB + ORCLPDB, listener on 1521, reachable over Tailscale at charan.tailca1e70.ts.net:1521
 - SQL Developer connection charan-ORCLPDB, SYSTEM, service orclpdb
-- AWS free-tier RDS for Oracle for the cloud labs
+- AWS RDS for Oracle for the cloud labs (paid — RDS for Oracle is not in the AWS Free Tier)
 
 That lab info is the only identifying info in the site. No passwords, tokens, or secrets are in the site.
 

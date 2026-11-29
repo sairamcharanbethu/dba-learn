@@ -39,7 +39,7 @@
     <ul>
       <li>Oracle 19c lab on Windows PC <strong>charan</strong>, ORCL CDB + ORCLPDB, listener on 1521, reachable over Tailscale at <code>charan.tailca1e70.ts.net:1521</code></li>
       <li>SQL Developer connection <strong>charan-ORCLPDB</strong>, SYSTEM, service <code>orclpdb</code></li>
-      <li>AWS free-tier RDS for Oracle for the cloud labs</li>
+      <li>AWS RDS for Oracle for the cloud labs — RDS for Oracle is <strong>not</strong> in the AWS Free Tier, so use the smallest paid instance, check the hourly price before creating it, and delete it when the lab is done</li>
     </ul>
     <p class="note">Test the SQL Developer connection first, before Module 1. If the connection fails, fix the listener, the Tailscale link, and the service name before you start the labs. Do not put passwords in notes, screenshots, or runbooks.</p>
   </section>
@@ -147,7 +147,8 @@ channel ORA_DISK_1: reading from backup piece
 media recovery complete, elapsed time: 00:00:18
 datafile 5 is online</pre>
 
-<pre><code>RMAN&gt; RESTORE CONTROLFILE FROM AUTOBACKUP;
+<pre><code>RMAN&gt; STARTUP NOMOUNT;
+RMAN&gt; RESTORE CONTROLFILE FROM AUTOBACKUP;
 RMAN&gt; ALTER DATABASE MOUNT;
 RMAN&gt; RECOVER DATABASE;
 RMAN&gt; ALTER DATABASE OPEN RESETLOGS;</code></pre>
@@ -160,7 +161,7 @@ media recovery complete
 database opened</pre>
 
 <pre><code>SQL&gt; SELECT file#, name, status FROM v$datafile WHERE status != 'ONLINE';
-SQL&gt; SELECT * FROM v$recover_file;</code></pre>
+SQL&gt; SELECT file#, name, status FROM v$datafile WHERE file# = 5;</code></pre>
     <p><strong>Expected output</strong></p>
 <pre class="output">Example output — your times / IDs will differ.
 no rows selected
@@ -172,7 +173,7 @@ FILE#  NAME                          STATUS
     <ul class="checklist">
       <li><label><input type="checkbox" data-task="m1-sqldev"> Test the SQL Developer connection charan-ORCLPDB, SYSTEM, service orclpdb, host charan.tailca1e70.ts.net:1521. Record the result.</label></li>
       <li><label><input type="checkbox" data-task="m1-full-backup"> Full backup of ORCLPDB, then LIST BACKUP SUMMARY and REPORT NEED BACKUP. Record backup size, time, and location.</label></li>
-      <li><label><input type="checkbox" data-task="m1-incr"> Incremental level 1 backup after a change. Restore one dropped table to a point in time. Document the exact RMAN commands.</label></li>
+      <li><label><input type="checkbox" data-task="m1-incr"> Incremental level 1 backup after a change. Restore one dropped table to a point in time — use RMAN TSPITR (RECOVER TABLE … UNTIL TIME) or FLASHBACK TABLE … TO BEFORE DROP, and note which one you used. Document the exact commands.</label></li>
       <li><label><input type="checkbox" data-task="m1-lost-datafile"> Simulate a lost datafile: take one datafile offline, restore it, recover it, bring it online. Time each step.</label></li>
       <li><label><input type="checkbox" data-task="m1-lost-controlfile"> Simulate a lost controlfile: restore from autobackup. Record the DBID and the autobackup location you needed first.</label></li>
       <li><label><input type="checkbox" data-task="m1-corruption"> Block corruption check: RMAN VALIDATE DATABASE, then a block media recovery walkthrough. Record the result.</label></li>
@@ -264,10 +265,10 @@ SUCCESS
 Ready for Switchover: Yes</pre>
 
 <pre><code>SQL&gt; SELECT group_number, name, type, total_mb, free_mb FROM v$asm_diskgroup;
-SQL&gt; SELECT name, state FROM v$cluster_interconnects;
+SQL&gt; SELECT name, ip_address, is_public FROM v$cluster_interconnects;
 SQL&gt; SELECT inst_id, instance_name, status FROM gv$instance;</code></pre>
     <p><strong>Expected output</strong></p>
-<pre class="output">Example output — your times / IDs will differ.
+<pre class="output">Example output — your times / IDs will differ. This example is from a 2-node RAC cluster; the single-instance lab shows one row (orcl1, OPEN).
 GROUP_NUMBER  NAME    TYPE    TOTAL_MB  FREE_MB
 ------------  ------  ------  --------  --------
 1             DATA    NORMAL  102400    51200
@@ -373,7 +374,8 @@ DBInstanceIdentifier: orcl-rds-restored
 Status: creating</pre>
 
 <pre><code>expdp system@orclpdb schemas=APP_SCHEMA directory=DATA_PUMP_DIR dumpfile=app_schema.dmp logfile=app_schema.log
-impdp system@rds-endpoint schemas=APP_SCHEMA directory=DATA_PUMP_DIR dumpfile=app_schema.dmp logfile=app_import.log
+-- On RDS, Data Pump cannot use a local directory. Upload the dump file to S3 first, download it to the RDS DATA_PUMP_DIR with rdsadmin.rdsadmin_s3_tasks.download_from_s3, then import against the RDS endpoint as the RDS master user:
+impdp admin@rds-endpoint schemas=APP_SCHEMA directory=DATA_PUMP_DIR dumpfile=app_schema.dmp logfile=app_import.log
 SQL&gt; SELECT count(*) FROM app_schema.customers;
 SQL&gt; SELECT count(*) FROM app_schema.orders;</code></pre>
     <p><strong>Expected output</strong></p>
@@ -391,7 +393,7 @@ COUNT(*)
 
     <h3>Lab exercises</h3>
     <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m3-rds-create"> Create a free-tier RDS Oracle instance. Record instance class, storage, Multi-AZ on or off, parameter group changes, and why each choice was made.</label></li>
+      <li><label><input type="checkbox" data-task="m3-rds-create"> Create a small RDS Oracle instance (paid — RDS for Oracle is not in the AWS Free Tier, so check the price first and delete it when the lab is done). Record instance class, storage, Multi-AZ on or off, parameter group changes, and why each choice was made.</label></li>
       <li><label><input type="checkbox" data-task="m3-snapshot"> Snapshot and restore to a new instance. Time it. Record what changes — endpoint, parameter group, status.</label></li>
       <li><label><input type="checkbox" data-task="m3-migrate"> Migrate a schema from 19c ORCLPDB to RDS with Data Pump. List what failed, and what had to change — privileges, directory objects, unsupported features.</label></li>
       <li><label><input type="checkbox" data-task="m3-multiaz"> Multi-AZ failover walkthrough, plus Performance Insights: find a slow query in RDS and explain it.</label></li>
@@ -479,7 +481,7 @@ Plan hash value: 987654321
 |  0 | SELECT STATEMENT   |        |      |  120 |
 |  1 | TABLE ACCESS FULL  | ORDERS | 51200|  120 |</pre>
 
-<pre><code>SQL&gt; CREATE INDEX idx_orders_customer ON orders(customer_id);
+<pre><code>SQL&gt; CREATE INDEX idx_orders_customer ON app_schema.orders(customer_id);
 SQL&gt; SELECT index_name, status FROM dba_indexes WHERE table_name = 'ORDERS';
 SQL&gt; SELECT grantee, privilege FROM dba_sys_privs WHERE grantee = 'APP_USER';</code></pre>
     <p><strong>Expected output</strong></p>
@@ -553,7 +555,7 @@ APP_USER  CREATE SESSION</pre>
 
 <footer>
   <p>Self-paced workshop. No account, no backend. Progress is saved in this browser only.</p>
-  <p>Sources: official Oracle Database documentation (19c) and AWS RDS for Oracle documentation, plus the videos embedded in each module. Lab: Oracle 19c on charan, ORCL CDB + ORCLPDB, listener 1521, Tailscale charan.tailca1e70.ts.net:1521; SQL Developer connection charan-ORCLPDB, SYSTEM, service orclpdb; AWS free-tier RDS for Oracle.</p>
+  <p>Sources: official Oracle Database documentation (19c) and AWS RDS for Oracle documentation, plus the videos embedded in each module. Lab: Oracle 19c on charan, ORCL CDB + ORCLPDB, listener 1521, Tailscale charan.tailca1e70.ts.net:1521; SQL Developer connection charan-ORCLPDB, SYSTEM, service orclpdb; AWS RDS for Oracle (paid — not in the AWS Free Tier).</p>
 </footer>
 
 <script src="app.js"></script>
