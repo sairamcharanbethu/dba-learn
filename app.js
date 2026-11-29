@@ -459,6 +459,35 @@
     cards.forEach(function (c) { io.observe(c); });
   }
 
+  // Fallback: never leave a card invisible if the observer misfires
+  // (for example an anchor jump in a browser that does not deliver
+  // observer callbacks for it). Reveals any card in or near the
+  // viewport; cards further down still reveal when scrolled to.
+  function revealInView() {
+    var vh = window.innerHeight || 0;
+    cards.forEach(function (c) {
+      if (c.classList.contains('visible')) return;
+      var r = c.getBoundingClientRect();
+      if (r.top < vh + 200 && r.bottom > -200) c.classList.add('visible');
+    });
+  }
+  var revealTicking = false;
+  function revealSoon() {
+    if (revealTicking) return;
+    revealTicking = true;
+    if (window.requestAnimationFrame) {
+      window.requestAnimationFrame(function () { revealTicking = false; revealInView(); });
+    } else {
+      revealTicking = false;
+      revealInView();
+    }
+  }
+  window.addEventListener('scroll', revealSoon, { passive: true });
+  window.addEventListener('hashchange', revealSoon);
+  window.addEventListener('resize', revealSoon);
+  setTimeout(revealInView, 600);
+  setTimeout(revealInView, 2000);
+
   // ---- Phase 7: interactive knowledge checks. ----
   // One entry per written knowledge-check block already on the page.
   // Every question, answer and explanation is grounded ONLY in content
