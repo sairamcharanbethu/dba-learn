@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Naga — DBA Job Tracker</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="site-header">
+  <h1>Naga — DBA Job Tracker</h1>
+  <p class="subtitle">Learn in December, apply in the Jan 11–15 blitz. Offer by Jan 31, 2027.</p>
+  <p class="path"><strong>Path:</strong> Oracle DBA → Cloud DBA (AWS RDS / OCI / Azure). DevSecOps parked.</p>
+  <p class="meta">December = learning sprint. January = application blitz from the second week (Mon Jan 11 – Fri Jan 15, 2027). January is the busiest hiring window in Canada.</p>
+</header>
+
+<main>
+  <section class="card" id="progress" aria-label="Progress">
+    <h2>Progress</h2>
+    <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarWrap">
+      <div class="progress-fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <p class="progress-text"><span id="progressPct">0%</span> complete — <span id="tasksDone">0</span> / <span id="tasksTotal">0</span> tasks done</p>
+    <dl class="stats">
+      <div><dt>Applications submitted</dt><dd><span id="appsCount">0</span> / 50 target</dd></div>
+      <div><dt>Screens</dt><dd><span id="screensCount">0</span></dd></div>
+      <div><dt>Interviews</dt><dd><span id="interviewsCount">0</span></dd></div>
+      <div><dt>Recruiters contacted</dt><dd><span id="recruitersCount">0</span> / 10</dd></div>
+    </dl>
+    <label class="extra-apps">Additional applications outside the roles table below:
+      <input type="number" id="extraApps" min="0" max="100" value="0" inputmode="numeric">
+    </label>
+    <p class="hint">Progress updates live as you tick boxes and change role statuses. Everything is saved in this browser only (localStorage).</p>
+  </section>
+
+  <section class="card" id="profile">
+    <h2>Her profile</h2>
+    <p><strong>Oracle DBA, DXC Technology, Jun 2022–Aug 2026</strong> — 4+ years. Oracle 10g–19c, RMAN, Data Guard, RAC, ASM, AWR/ADDM, SQL Trace, upgrades/cloning, capacity planning, 24/7 support, user/encryption/auditing, DR plans, mentoring.</p>
+    <p><strong>Also:</strong> Exadata day-to-day administration and patching, Shell, Unix, Python, Ansible. No CellCLI/DCLI or migrations claimed.</p>
+    <p><strong>Certs:</strong> AZ-900, DP-900, Azure Data Engineer Associate, AWS Cloud Practitioner, OCI Foundations.</p>
+    <p><strong>Lab:</strong> Oracle 19c on Windows PC “charan” — ORCL CDB + ORCLPDB, listener 1521, Tailscale charan.tailca1e70.ts.net:1521. SQL Developer on Mac, connection “charan-ORCLPDB” configured, not yet tested.</p>
+    <p><strong>Location:</strong> Mississauga, GTA + remote Canada. Work permit received Nov 2, 2026. SIN done Nov 5, 2026.</p>
+    <p class="note"><strong>Gaps to focus on — do not claim as experience:</strong> AWS RDS, OCI, migration, Ansible/Python automation, Exadata CellCLI/DCLI (learn concepts only, do not claim), GoldenGate (concepts only).</p>
+  </section>
+
+  <section class="card" id="setup">
+    <h2>Setup — Nov 30–Dec 1</h2>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="setup-passport"> Pick up passport from Crystal Towers concierge and verify it is Naga’s inside.</label></li>
+      <li><label><input type="checkbox" data-task="setup-dossier"> Dossier: add Exadata / Unix / Ansible. Set agent ON, GTA + remote Canada, daily.</label></li>
+      <li><label><input type="checkbox" data-task="setup-sqldev"> Test SQL Developer “charan-ORCLPDB” connection. If the password fails, reset it with Sai and re-test the same day.</label></li>
+      <li><label><input type="checkbox" data-task="setup-resume"> Final 1-page Canadian resume — Oracle DBA version. Then clone it: (a) Cloud DBA / RDS version, (b) Exadata version for Cognizant.</label></li>
+      <li><label><input type="checkbox" data-task="setup-linkedin"> LinkedIn: headline, About, Open to Work, skills, certs. Experience already updated Nov 3 — verify it is still live.</label></li>
+    </ul>
+  </section>
+
+  <section class="card" id="december-sprint">
+    <h2>December Learning Sprint — 4 weeks</h2>
+
+    <h3>Week 1 — Dec 1–6: Oracle core refresh</h3>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="w1-sqldev"> Test SQL Developer charan-ORCLPDB</label></li>
+      <li><label><input type="checkbox" data-task="w1-rman"> RMAN full + incremental backup / restore</label></li>
+      <li><label><input type="checkbox" data-task="w1-dataguard"> Data Guard failover story</label></li>
+      <li><label><input type="checkbox" data-task="w1-rac"> RAC walkthrough</label></li>
+      <li><label><input type="checkbox" data-task="w1-awr"> AWR / ADDM walkthrough</label></li>
+    </ul>
+
+    <h3>Week 2 — Dec 7–13: Cloud DBA</h3>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="w2-rds"> AWS RDS Oracle free-tier instance</label></li>
+      <li><label><input type="checkbox" data-task="w2-multiaz"> Multi-AZ, parameter groups, snapshots / restore</label></li>
+      <li><label><input type="checkbox" data-task="w2-oci"> OCI refresh</label></li>
+      <li><label><input type="checkbox" data-task="w2-runbook"> Migration runbook started</label></li>
+    </ul>
+
+    <h3>Week 3 — Dec 14–20: Automation + projects</h3>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="w3-automation"> Python / Shell / Ansible for DBA tasks</label></li>
+      <li><label><input type="checkbox" data-task="w3-security"> Security / auditing</label></li>
+      <li><label><input type="checkbox" data-task="w3-proj1"> Portfolio project 1 done</label></li>
+      <li><label><input type="checkbox" data-task="w3-proj2"> Portfolio project 2 done</label></li>
+    </ul>
+
+    <h3>Week 4 — Dec 21–31: Interview-ready</h3>
+    <p class="note">Light Dec 24–26.</p>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="w4-star"> STAR stories written out</label></li>
+      <li><label><input type="checkbox" data-task="w4-questions"> 20 interview questions prepared</label></li>
+      <li><label><input type="checkbox" data-task="w4-mock1"> Mock interview 1</label></li>
+      <li><label><input type="checkbox" data-task="w4-mock2"> Mock interview 2</label></li>
+      <li><label><input type="checkbox" data-task="w4-mock3"> Mock interview 3</label></li>
+      <li><label><input type="checkbox" data-task="w4-resume"> Resume v1 final</label></li>
+      <li><label><input type="checkbox" data-task="w4-linkedin"> LinkedIn headline “Oracle DBA | Cloud DBA (AWS RDS / OCI / Azure)”, Open to Work on</label></li>
+      <li><label><input type="checkbox" data-task="w4-recruiters"> Recruiter list ready</label></li>
+    </ul>
+  </section>
+
+  <section class="card" id="workshop">
+    <h2>December Workshop — deep dive, based on her actual experience</h2>
+    <p>Not generic beginner lessons. Each module builds on DXC Oracle DBA work (Jun 2022–Aug 2026) and fills the cloud / automation gaps. Tap a module to expand it.</p>
+
+    <details open>
+      <summary><strong>Week 1 — Dec 1–6: RMAN &amp; Recovery Deep Dive</strong></summary>
+      <h4>What to learn</h4>
+      <p>Full / incremental backup, retention, catalog vs controlfile, restore / recover scenarios (lost datafile, lost controlfile, point-in-time, block corruption), backup validation, RMAN reporting.</p>
+      <h4>How to learn</h4>
+      <p>Rebuild each scenario from her DXC RMAN work, then prove it on the lab — do not just re-read notes. Write down what broke and how she fixed it; that becomes interview material.</p>
+      <h4>Lab on charan / AWS</h4>
+      <ul class="checklist">
+        <li><label><input type="checkbox" data-task="ws1-full-incr"> RMAN full + incremental backup on ORCLPDB</label></li>
+        <li><label><input type="checkbox" data-task="ws1-lost-datafile"> Break and restore ORCLPDB — lost datafile</label></li>
+        <li><label><input type="checkbox" data-task="ws1-lost-controlfile"> Break and restore ORCLPDB — lost controlfile</label></li>
+        <li><label><input type="checkbox" data-task="ws1-pitr"> Point-in-time recovery, documented step by step</label></li>
+        <li><label><input type="checkbox" data-task="ws1-corruption"> Block corruption detection and recovery</label></li>
+        <li><label><input type="checkbox" data-task="ws1-validate"> Backup validation and RMAN reporting</label></li>
+      </ul>
+      <h4>Deliverable</h4>
+      <p>RMAN runbook + 1 STAR story.</p>
+      <h4>Interview questions it answers</h4>
+      <p>RMAN recovery; backup failure; tell me about a production outage you fixed.</p>
+    </details>
+
+    <details>
+      <summary><strong>Week 2 — Dec 7–13: High Availability — Data Guard + RAC + ASM</strong></summary>
+      <h4>What to learn</h4>
+      <p>Data Guard lag, failover vs switchover, RAC node failure, ASM disk groups, Clusterware, patching without downtime.</p>
+      <h4>How to learn</h4>
+      <p>Map each topic to a real DXC incident or change she handled, then rehearse the explanation in 2–3 minutes, with the decision she made and why.</p>
+      <h4>Lab on charan / AWS</h4>
+      <ul class="checklist">
+        <li><label><input type="checkbox" data-task="ws2-failover"> Simulate a failover story, end to end</label></li>
+        <li><label><input type="checkbox" data-task="ws2-switchover"> Failover vs switchover — write the comparison and when to use each</label></li>
+        <li><label><input type="checkbox" data-task="ws2-rac-failure"> RAC node failure walkthrough</label></li>
+        <li><label><input type="checkbox" data-task="ws2-asm"> ASM disk groups and Clusterware walkthrough</label></li>
+        <li><label><input type="checkbox" data-task="ws2-awr"> AWR report walkthrough</label></li>
+        <li><label><input type="checkbox" data-task="ws2-patching"> Patching without downtime — plan and steps</label></li>
+      </ul>
+      <h4>Deliverable</h4>
+      <p>HA runbook.</p>
+      <h4>Interview questions it answers</h4>
+      <p>Data Guard lag; RAC node failure; patching without downtime.</p>
+    </details>
+
+    <details>
+      <summary><strong>Week 3 — Dec 14–20: Cloud DBA — AWS RDS Oracle + OCI + Migration</strong></summary>
+      <h4>What to learn</h4>
+      <p>RDS provisioning, instance classes, storage autoscaling, Multi-AZ, parameter / subnet groups, snapshots, RDS vs EC2 Oracle, OCI tenancy, DMS / migration assessment, cutover planning.</p>
+      <h4>How to learn</h4>
+      <p>Hands-on in the AWS console first, notes second. For each RDS choice, write the trade-off in one line — cost, availability, or performance — so she can defend it in an interview.</p>
+      <h4>Lab on charan / AWS</h4>
+      <ul class="checklist">
+        <li><label><input type="checkbox" data-task="ws3-rds-provision"> Free-tier RDS Oracle instance provisioned</label></li>
+        <li><label><input type="checkbox" data-task="ws3-multiaz-param"> Multi-AZ, parameter groups, subnet groups configured</label></li>
+        <li><label><input type="checkbox" data-task="ws3-migrate-schema"> Migrate a schema from charan 19c to RDS, documented</label></li>
+        <li><label><input type="checkbox" data-task="ws3-snapshot"> Snapshot / restore tested on RDS</label></li>
+        <li><label><input type="checkbox" data-task="ws3-rds-vs-ec2"> RDS vs EC2 Oracle — written comparison</label></li>
+        <li><label><input type="checkbox" data-task="ws3-oci-dms"> OCI tenancy walkthrough + DMS / migration assessment notes</label></li>
+      </ul>
+      <h4>Deliverable</h4>
+      <p>“Oracle 19c to AWS RDS migration runbook” (1–2 pages).</p>
+      <h4>Interview questions it answers</h4>
+      <p>Migration to cloud; RDS Multi-AZ; how would you move an on-prem Oracle DB to AWS?</p>
+    </details>
+
+    <details>
+      <summary><strong>Week 4 — Dec 21–31: Performance, Security &amp; Automation + Capstone</strong></summary>
+      <h4>What to learn</h4>
+      <p>SQL tuning, AWR / ADDM, indexes, execution plans, PL/SQL basics for App DBA roles, security / auditing / encryption, Python / Shell / Ansible automation for DBA tasks.</p>
+      <h4>How to learn</h4>
+      <p>Take one slow query and one security/audit task from DXC, tune / document them, then automate the repeatable part with a small script. Capstone is the written proof: stories + resume + LinkedIn, all consistent.</p>
+      <h4>Lab on charan / AWS</h4>
+      <ul class="checklist">
+        <li><label><input type="checkbox" data-task="ws4-tuning"> Slow query tuned — execution plan before / after</label></li>
+        <li><label><input type="checkbox" data-task="ws4-awr-addm"> AWR / ADDM analysis written up</label></li>
+        <li><label><input type="checkbox" data-task="ws4-plsql"> PL/SQL basics for App DBA roles — practised</label></li>
+        <li><label><input type="checkbox" data-task="ws4-security"> Security / auditing / encryption checklist done</label></li>
+        <li><label><input type="checkbox" data-task="ws4-automation"> One DBA task automated (Python / Shell / Ansible)</label></li>
+        <li><label><input type="checkbox" data-task="ws4-capstone"> Capstone: 3 STAR stories + resume v1 + LinkedIn ready</label></li>
+      </ul>
+      <h4>Deliverable</h4>
+      <p>3 STAR stories written out, resume v1, LinkedIn ready.</p>
+      <h4>Interview questions it answers</h4>
+      <p>Slow query tuning; security / auditing; how do you automate DBA work?</p>
+    </details>
+  </section>
+
+  <section class="card" id="january">
+    <h2>January Blitz</h2>
+    <ul>
+      <li><strong>Jan 4–8:</strong> Recruiters back. Check fresh postings, re-apply to January reposts, send a “Happy New Year, still looking” note to recruiters.</li>
+      <li><strong>Jan 11–15 — blitz week:</strong> 15–20 applications that week, Mon / Tue morning first.</li>
+      <li><strong>Jan 18–31:</strong> Interviews and follow-ups. If no offer by Jan 17, expand to Ottawa / Calgary remote, 6-month contracts via Robert Half / TalentWorld, and Data Engineer roles with Oracle + Azure. A contract is a win — it gets Canadian experience.</li>
+    </ul>
+    <p><strong>Checkpoint Dec 19 rule:</strong> If 20+ applications and 0 screens, stop and fix the resume — do not just apply more. Re-target to Application Support DBA and junior / mid DBA roles.</p>
+    <p><strong>Salary targets:</strong> $90k–$120k Cloud DBA Toronto, $75k–$100k mid Oracle DBA. Do not accept below $70k full-time unless it is contract-to-hire with a clear path.</p>
+    <p><strong>December exception:</strong> Apply in December only to roles closing soon — TCS apply-by Dec 10, and any role posted Nov 25–29 with a Dec deadline. Everything else waits for Jan 11.</p>
+  </section>
+
+  <section class="card" id="roles">
+    <h2>Live Roles — 10 targets</h2>
+    <p>Set the status per role and add a note. Status counts toward the applications / screens / interviews totals above.</p>
+    <div class="table-wrap">
+    <table>
+      <thead><tr><th>Company</th><th>Role</th><th>Location</th><th>Posted</th><th>Link</th><th>Status</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>TCS</td><td>AWS Cloud RDS Oracle DBA</td><td>Toronto</td><td>Nov 10, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/aws-cloud-rds-oracle-dba-at-tata-consultancy-services-4488382645">LinkedIn</a></td>
+          <td><select data-role="role-tcs-rds" aria-label="Status TCS AWS Cloud RDS Oracle DBA"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-tcs-rds" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Astra-North</td><td>Senior Database Administrator (Oracle Application DBA / Cloud)</td><td>Toronto</td><td>Nov 3, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/senior-database-administrator-oracle-application-dba-cloud-at-astra-north-infoteck-inc-%7E-conquering-today%E2%80%99s-challenges-achieving-tomorrow%E2%80%99s-vision%21-4486067332">LinkedIn</a></td>
+          <td><select data-role="role-astra-senior" aria-label="Status Astra-North Senior Database Administrator"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-astra-senior" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Astra-North</td><td>Oracle AWS Cloud DBA – Migration &amp; Amazon RDS Specialist</td><td>Toronto</td><td>Nov 3, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/oracle-aws-cloud-dba-%E2%80%93-migration-amazon-rds-specialist-at-astra-north-infoteck-inc-%7E-conquering-today%E2%80%99s-challenges-achieving-tomorrow%E2%80%99s-vision%21-4486089791">LinkedIn</a></td>
+          <td><select data-role="role-astra-migration" aria-label="Status Astra-North Oracle AWS Cloud DBA Migration"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-astra-migration" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Astra-North / Apptoza</td><td>Database &amp; Application Support Engineer (Unix Admin + Oracle DBA)</td><td>Toronto</td><td>Nov 16–17, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/database-application-support-engineer-unix-admin-%2B-oracle-dba-at-astra-north-infoteck-inc-%7E-conquering-today%E2%80%99s-challenges-achieving-tomorrow%E2%80%99s-vision%21-4490916738">LinkedIn</a></td>
+          <td><select data-role="role-apptoza-support" aria-label="Status Database and Application Support Engineer"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-apptoza-support" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Robert Half</td><td>Oracle PeopleSoft Database Administrator</td><td>Remote Ontario</td><td>Nov 25, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/dba-oracle-peoplesoft-database-administrator-remote-ontario-at-robert-half-4494952704">LinkedIn</a></td>
+          <td><select data-role="role-roberthalf-peoplesoft" aria-label="Status Robert Half Oracle PeopleSoft Database Administrator"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-roberthalf-peoplesoft" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>TCS</td><td>Senior Database Administrator (Oracle Application DBA / AWS Cloud)</td><td>Toronto</td><td>Oct 30, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/senior-database-administrator-oracle-application-dba-aws-cloud-at-tata-consultancy-services-4484864448">LinkedIn</a></td>
+          <td><select data-role="role-tcs-senior" aria-label="Status TCS Senior Database Administrator"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-tcs-senior" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Tech Talent International</td><td>Senior Oracle DBA</td><td>Toronto</td><td>Nov 5, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/senior-oracle-dba-at-tech-talent-international-4486555348">LinkedIn</a></td>
+          <td><select data-role="role-tech-talent" aria-label="Status Tech Talent Senior Oracle DBA"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-tech-talent" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Mitchell Martin</td><td>Senior Oracle DBA</td><td>Toronto</td><td>Nov 4, 2026</td>
+          <td><a href="https://ca.linkedin.com/jobs/view/senior-oracle-dba-at-mitchell-martin-inc-4485080719">LinkedIn</a></td>
+          <td><select data-role="role-mitchell" aria-label="Status Mitchell Martin Senior Oracle DBA"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-mitchell" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Cognizant</td><td>Oracle Exadata Administrator No. 00070491741, Mississauga Hybrid, $69,750–$109,000. Resume built Nov 20, rated 7/10, NOT applied yet.</td><td>Mississauga Hybrid</td><td>Nov 20, 2026 (resume built)</td>
+          <td>— no LinkedIn URL in plan</td>
+          <td><select data-role="role-cognizant" aria-label="Status Cognizant Oracle Exadata Administrator"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-cognizant" placeholder="Note"></td>
+        </tr>
+        <tr>
+          <td>Harris Computer</td><td>Technical Consultant – Oracle DBA. Check if still open.</td><td>Canada remote</td><td>Oct 28, 2026</td>
+          <td>— no LinkedIn URL in plan</td>
+          <td><select data-role="role-harris" aria-label="Status Harris Technical Consultant Oracle DBA"><option>Not applied</option><option>Applied</option><option>Screen</option><option>Interview</option><option>Offer</option><option>Rejected</option></select></td>
+          <td><input type="text" data-note="role-harris" placeholder="Note"></td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Live counts Nov 29, 2026, Firecrawl BlitzAPI Canada last 30 days: Oracle DBA 24, Cloud DBA 8. Nov 10: Senior Oracle DBA 11, Oracle DBA 34, Cloud DBA 10, 31 unique LinkedIn roles. Many senior / Calgary / agency reposts — hence volume + adjacent titles.</p>
+    <p class="note">No applications submitted yet as of Nov 11, 2026 — that was the first bottleneck to fix. Re-run Dossier + Firecrawl every Monday; new roles go straight to the top of the list.</p>
+  </section>
+
+  <section class="card" id="recruiters">
+    <h2>Recruiters — contact by Dec 12</h2>
+    <ul class="checklist two-col">
+      <li><label><input type="checkbox" data-task="rec-roberthalf"> Robert Half</label></li>
+      <li><label><input type="checkbox" data-task="rec-talentworld"> TalentWorld</label></li>
+      <li><label><input type="checkbox" data-task="rec-astra"> Astra-North</label></li>
+      <li><label><input type="checkbox" data-task="rec-tcs"> TCS</label></li>
+      <li><label><input type="checkbox" data-task="rec-raise"> Raise</label></li>
+      <li><label><input type="checkbox" data-task="rec-jm"> J&amp;M Group</label></li>
+      <li><label><input type="checkbox" data-task="rec-techt"> Tech Talent</label></li>
+      <li><label><input type="checkbox" data-task="rec-mitchell"> Mitchell Martin</label></li>
+      <li><label><input type="checkbox" data-task="rec-apptoza"> Apptoza</label></li>
+      <li><label><input type="checkbox" data-task="rec-zodiac"> Zodiac</label></li>
+    </ul>
+    <p class="hint">Short note only: Oracle DBA 4 yrs, RAC / Data Guard / RMAN, AWS RDS + OCI, Mississauga, work permit in hand, available immediately.</p>
+  </section>
+
+  <section class="card" id="interview-bank">
+    <h2>Interview bank — 10 questions</h2>
+    <p>Tick when you have a prepared, practised answer.</p>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="q-outage"> Tell me about a production outage you fixed</label></li>
+      <li><label><input type="checkbox" data-task="q-rman"> RMAN recovery</label></li>
+      <li><label><input type="checkbox" data-task="q-dataguard"> Data Guard lag</label></li>
+      <li><label><input type="checkbox" data-task="q-rac"> RAC node failure</label></li>
+      <li><label><input type="checkbox" data-task="q-tuning"> Slow query tuning</label></li>
+      <li><label><input type="checkbox" data-task="q-patching"> Patching without downtime</label></li>
+      <li><label><input type="checkbox" data-task="q-exadata"> Exadata patching</label></li>
+      <li><label><input type="checkbox" data-task="q-backup"> Backup failure</label></li>
+      <li><label><input type="checkbox" data-task="q-migration"> Migration to cloud</label></li>
+      <li><label><input type="checkbox" data-task="q-security"> Security / auditing</label></li>
+    </ul>
+  </section>
+
+  <section class="card" id="mock-interviews">
+    <h2>Mock Interviews — End of December</h2>
+    <ul class="checklist">
+      <li><label><input type="checkbox" data-task="mock-r1"> <strong>Round 1 — Recruiter screen, 30 min:</strong> tell me about yourself, why Cloud DBA, DXC story, salary, availability, work permit.</label></li>
+      <li><label><input type="checkbox" data-task="mock-r2"> <strong>Round 2 — Technical deep dive, 60 min:</strong> RMAN recovery, Data Guard lag, RAC failure, slow query, Exadata patching, RDS Multi-AZ.</label></li>
+      <li><label><input type="checkbox" data-task="mock-r3"> <strong>Round 3 — Scenario / live lab, 60 min:</strong> given a broken DB / slow query / failed backup, talk through diagnosis on charan / RDS console, write the fix plan.</label></li>
+    </ul>
+    <h3>Per-role mock focus</h3>
+    <ul>
+      <li><strong>TCS RDS Oracle DBA:</strong> RDS provisioning, Multi-AZ, parameter groups</li>
+      <li><strong>Astra-North Senior DBA App DBA / Cloud:</strong> PL/SQL, schema design, release automation</li>
+      <li><strong>Astra-North Migration &amp; RDS Specialist:</strong> DMS, migration assessment, cutover</li>
+      <li><strong>Apptoza Support Engineer:</strong> Unix + Oracle + SQL Server, production troubleshooting</li>
+      <li><strong>Robert Half PeopleSoft DBA:</strong> PeopleSoft Financials 9.2 refreshes, backups, security</li>
+      <li><strong>Cognizant Exadata:</strong> ExaCC, OCI tenancy, RAC / ASM, patching</li>
+      <li><strong>Harris Technical Consultant:</strong> Oracle 19c, RAC, Data Guard, ASM, RMAN</li>
+      <li><strong>Tech Talent / Mitchell Martin Senior DBA:</strong> on-prem to AWS migration, CI/CD DB deployments</li>
+    </ul>
+  </section>
+
+  <section class="card warning" id="not-to-do">
+    <h2>What NOT to do in December</h2>
+    <ul>
+      <li>Do not start the 4-month Vedinc DevSecOps course. It runs to March and eats the job hunt.</li>
+      <li>Do not chase BMO RPA (posting was “no longer available” Nov 27, deadline Nov 29). DBA is the decision now.</li>
+      <li>Do not spend a week perfecting the resume. Ship v1 Dec 1, improve it from real recruiter feedback.</li>
+      <li>Do not apply to Senior roles asking 8–12+ years as the main strategy. Apply to 1–2 as stretches, not the core list.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="reset">
+    <h2>Reset tracker</h2>
+    <p>This clears all checkboxes, role statuses, notes, and the extra-applications count saved in this browser.</p>
+    <button type="button" id="resetBtn">Reset tracker</button>
+  </section>
+</main>
+
+<footer>
+  <p>Last updated Nov 29, 2026.</p>
+  <p>Data sources: Naga — DBA Job Plan Jan 2027 (~/workspace/your_files/Naga-DBA-Job-Plan-Jan-2027.md); live role counts Nov 29, 2026, Firecrawl BlitzAPI, Canada, last 30 days; Nov 10 Firecrawl counts; role details from the plan file. No job postings, dates, salaries, or skills were invented beyond that file.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
