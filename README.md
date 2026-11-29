@@ -1,38 +1,44 @@
-# Naga — DBA Job Tracker
+# Oracle DBA to Cloud DBA — Self-Paced Workshop
 
-Static single-page tracker for Naga's DBA job plan: learn in December, apply in the Jan 11–15 blitz, offer by Jan 31, 2027.
-
-Path: Oracle DBA → Cloud DBA (AWS RDS / OCI / Azure). DevSecOps parked.
+Anonymous, self-paced workshop. No personal info, no employers, no locations, no dates, no pay figures, no job tracker.
 
 ## What it contains
 
-- Live progress bar and counts, computed from checkboxes and role statuses
-- Setup (Nov 30–Dec 1), December Learning Sprint (4 weeks), December Workshop (4 deep-dive modules, collapsible, based on her DXC Oracle DBA experience)
-- January Blitz (Jan 4–8, Jan 11–15, Jan 18–31), Dec 19 checkpoint rule, salary targets
-- Live Roles table — exactly the 10 roles from the plan, with status select + notes per row
-- Recruiters list (10), Interview bank (10 questions), Mock Interviews — End of December (3 rounds + per-role mock focus)
-- Her profile box, and a "What NOT to do in December" box
-- Reset button (clears localStorage with confirm)
+- Module 1 — RMAN and Recovery Deep Dive
+- Module 2 — High Availability: Data Guard, RAC, ASM
+- Module 3 — Cloud DBA: AWS RDS Oracle, OCI, Migration
+- Module 4 — Performance, Security and Automation
+- Final Capstone — combine the 4 runbooks into one portfolio, plus 3 mock interviews with a scoring rubric
 
-All state is stored in the browser only, under a single localStorage key: `naga-dba-tracker-v1`. No backend, no login, no external JS/CDN dependencies.
+Each module has: a real-world scenario, what to learn, how to learn, embedded videos, commands to run with expected output, lab exercises, a capstone project with acceptance criteria, and interview questions.
 
-## Data sources
+## Lab
 
-- Source of truth: `~/workspace/your_files/Naga-DBA-Job-Plan-Jan-2027.md` (last updated Nov 29, 2026)
-- Live counts Nov 29, 2026, Firecrawl BlitzAPI Canada last 30 days: Oracle DBA 24, Cloud DBA 8. Nov 10: Senior Oracle DBA 11, Oracle DBA 34, Cloud DBA 10, 31 unique LinkedIn roles.
-- No job postings, dates, salaries, or skills were invented beyond that plan file. Cognizant and Harris have no LinkedIn URL in the plan file, so no URL is shown for them.
+- Oracle 19c lab on Windows PC charan, ORCL CDB + ORCLPDB, listener on 1521, reachable over Tailscale at charan.tailca1e70.ts.net:1521
+- SQL Developer connection charan-ORCLPDB, SYSTEM, service orclpdb
+- AWS free-tier RDS for Oracle for the cloud labs
+
+That lab info is the only identifying info in the site. No passwords, tokens, or secrets are in the site.
+
+## Videos
+
+Embedded with youtube-nocookie embeds, plus a "Watch on YouTube" link for each video. No other video IDs are in the site.
+
+## Progress
+
+All state is stored in the browser only, under one localStorage key: `dba-workshop-v2`. No backend, no login, no external JS or CDN.
 
 ## Run locally
 
 ```bash
-cd ~/workspace/naga-dba-learn/site
+# from the site directory
 python3 -m http.server 8000
 # open http://localhost:8000/
 ```
 
-## Deploy (Coolify — parent handles this, do not deploy from here)
+## Deploy
 
-The site is a static nginx image, same pattern as `~/workspace/drivetest-course/site/Dockerfile`:
+Static nginx image:
 
 ```dockerfile
 FROM nginx:alpine
@@ -41,4 +47,4 @@ EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
 ```
 
-Intended domain: `learn.ssmedia.ca`
+Parent handles the deploy. Do not deploy from here.
