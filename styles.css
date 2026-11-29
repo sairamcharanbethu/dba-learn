@@ -220,3 +220,9 @@ footer { max-width: 960px; margin: 0 auto; padding: 0 14px 32px; color: var(--mu
   .quiz-opt { padding: 8px; }
   .filter-row input[type="search"] { flex-basis: 100%; }
 }
+
+/* Remediation hardening (2026-11-29): the hidden attribute must always hide.
+   Nothing in this stylesheet overrides [hidden], but this rule makes the
+   semantics explicit so no future author rule can ever show a hidden
+   completion banner, badge, glossary row or command row. */
+[hidden] { display: none !important; }

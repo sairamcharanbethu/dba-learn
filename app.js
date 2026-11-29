@@ -54,7 +54,7 @@
     { id: 'm3-rds-create', module: 'module-3', label: 'Create a small RDS Oracle instance' },
     { id: 'm3-snapshot', module: 'module-3', label: 'Snapshot and restore to a new instance' },
     { id: 'm3-migrate', module: 'module-3', label: 'Migrate a schema to RDS with Data Pump' },
-    { id: 'm3-multiaz', module: 'module-3', label: 'Multi-AZ failover on the RDS test instance and Performance Insights' },
+    { id: 'm3-multiaz', module: 'module-3', label: 'Multi-AZ failover on the RDS test instance and CloudWatch Database Insights' },
     { id: 'm3-compare', module: 'module-3', label: 'Comparison table: on-premises vs RDS vs OCI Autonomous' },
     { id: 'm3-cap-assess', module: 'module-3', label: 'Capstone: assessment checklist finished' },
     { id: 'm3-cap-migrate', module: 'module-3', label: 'Capstone: schema migrated to RDS, with matching row counts' },
@@ -522,7 +522,7 @@
             'Run REPORT OBSOLETE in RMAN and delete the obsolete backups with DELETE OBSOLETE.',
             'Enlarge the FRA by raising DB_RECOVERY_FILE_DEST_SIZE.',
             'Delete backup files by hand from the operating system to free space quickly.',
-            'Check v$recovery_file_dest_info to see space used against space limit.'
+            'Check v$recovery_file_dest to see space used against space limit.'
           ],
           correct: 2,
           why: 'The FRA lab states it twice: delete obsolete backups only with RMAN DELETE OBSOLETE, never by hand. Deleting backup files from the operating system leaves the RMAN repository believing the backups still exist, so restores then fail on files that are gone.',
@@ -613,17 +613,17 @@
           q: 'Maximum Performance vs Maximum Availability: a failover happens at 3am. What is different about the data afterwards, and what did each mode cost you before the failure?',
           options: [
             'Nothing is different — both modes guarantee no data loss.',
-            'With Maximum Performance, committed transactions can be lost in a failover, because redo is shipped asynchronously and the primary never waits; with Maximum Availability, no committed transaction is lost while a standby was available, but a standby outage can stall the primary.',
+            'With Maximum Performance, committed transactions can be lost in a failover, because redo is shipped asynchronously and the primary never waits; with Maximum Availability, no committed transaction is lost while a standby was available, but if the standby becomes unavailable, commits pause only until the NET_TIMEOUT threshold, after which the primary continues (temporarily operating as if in Maximum Performance) — it does not shut down.',
             'With Maximum Performance nothing is lost, but with Maximum Availability the primary shuts down on any standby outage.',
             'Maximum Availability loses data and Maximum Performance does not — the names are the other way round from what they sound like.'
           ],
           correct: 1,
-          why: 'The lesson says Maximum Performance (the default) ships redo asynchronously — the primary never waits, but committed transactions can be lost in a failover — while Maximum Availability requires redo to be written to at least one standby before the primary commits, so no committed transaction is lost while a standby is available, but a standby outage can stall the primary.',
+          why: 'The lesson says Maximum Performance (the default) ships redo asynchronously — the primary never waits, but committed transactions can be lost in a failover — while Maximum Availability requires redo to be written to at least one standby before the primary commits, so no committed transaction is lost while a standby is available, but if the standby becomes unavailable, commits pause only until the NET_TIMEOUT threshold, after which the primary continues (temporarily operating as if in Maximum Performance) — it does not shut down.',
           whyWrong: [
             'The two modes exist precisely because they differ on data loss. Only the higher modes guarantee no committed-transaction loss.',
             '',
-            'This describes Maximum Protection, not Maximum Availability: Maximum Protection is the same no-loss guarantee with a harder edge — if the primary cannot write redo to at least one standby, the primary shuts down rather than risk data loss. Maximum Availability stalls the primary; it does not shut it down.',
-            'The names match the behaviour: Maximum Performance prioritises the primary never waiting, and accepts possible loss; Maximum Availability prioritises no loss while a standby is available, and accepts the stall risk.'
+            'This describes Maximum Protection, not Maximum Availability: Maximum Protection is the same no-loss guarantee with a harder edge — if the primary cannot write redo to at least one standby, the primary shuts down rather than risk data loss. Maximum Availability pauses commits until NET_TIMEOUT and then continues; it does not shut the primary down.',
+            'The names match the behaviour: Maximum Performance prioritises the primary never waiting, and accepts possible loss; Maximum Availability prioritises no loss while a standby is available, and accepts that commits pause until NET_TIMEOUT and the no-loss guarantee is lost while the standby is unavailable.'
           ] },
         { type: 'mcq',
           q: 'The observer host is down for maintenance and the primary host fails. Does the standby take over on its own? What do you do?',
@@ -867,11 +867,11 @@
           options: [
             'The security group — it lists the queries running on the instance.',
             'The DB subnet group — it shows CPU per Availability Zone.',
-            'Performance Insights — it shows database load by wait event and the top SQL contributing to it.',
+            'CloudWatch Database Insights — it shows database load by wait event and the top SQL contributing to it.',
             'The automated backup schedule — it shows which query ran last.'
           ],
           correct: 2,
-          why: 'The lesson draws the line exactly: CloudWatch tells you something is wrong and how bad it is; Performance Insights tells you which query or wait is causing it, because it shows database load by wait event and the top SQL contributing to it. The execution plan (Module 4) then tells you why.',
+          why: 'The lesson draws the line exactly: CloudWatch tells you something is wrong and how bad it is; CloudWatch Database Insights tells you which query or wait is causing it, because it shows database load by wait event and dimension and the top SQL contributing to it. The execution plan (Module 4) then tells you why.',
           whyWrong: [
             'A security group is a firewall: it says who may connect on which port. It has no view of queries or CPU.',
             'A DB subnet group is a set of subnets an RDS instance can use. It says nothing about CPU or queries.',
@@ -1275,12 +1275,12 @@
           q: 'An incident happened last week and nobody can say who changed a privilege. Which audit policy would have recorded it, and how do you check whether it was enabled?',
           options: [
             'No audit policy could have recorded it — privilege changes are never audited.',
-            'A policy auditing changes to users and privileges (part of the supplied policies for security-relevant actions). Check audit_unified_enabled_policies — Unified Auditing is enabled by default, so the question is which policies are enabled, not whether auditing is on.',
+            'The supplied ORA_ACCOUNT_MGMT policy — it audits CREATE USER, ALTER USER, DROP USER, CREATE ROLE, DROP ROLE, ALTER ROLE, SET ROLE, GRANT and REVOKE. It is not enabled by default, so check audit_unified_enabled_policies — Unified Auditing is enabled by default, so the question is which policies are enabled, not whether auditing is on.',
             'Check v$encryption_wallet — it records who changed each privilege.',
             'Check the alert log only — the audit trail is not needed.'
           ],
           correct: 1,
-          why: 'The lesson says to audit what you would need after an incident — privileged logons, failed logons, changes to users and privileges, access to sensitive tables — and to check audit_unified_enabled_policies rather than assuming: the supplied policies include logon failures and security-relevant actions. It also says Unified Auditing is enabled by default, so the question is not whether auditing is on, but which audit policies are enabled and what they capture.',
+          why: 'The lesson says to audit what you would need after an incident — privileged logons, failed logons, changes to users and privileges, access to sensitive tables — and to check audit_unified_enabled_policies rather than assuming: the supplied policies include ORA_LOGON_FAILURES for logon failures and ORA_ACCOUNT_MGMT for user and privilege changes — ORA_ACCOUNT_MGMT is not enabled by default. It also says Unified Auditing is enabled by default, so the question is not whether auditing is on, but which audit policies are enabled and what they capture.',
           whyWrong: [
             'Privilege changes are exactly what the lesson says to audit — “changes to users and privileges” is in its list of what to audit on a production database.',
             '',
@@ -1496,19 +1496,19 @@
             '',
             'Fast-Start Failover automates failover when the primary is gone and the observer triggers it. It does not perform a planned switchover.'
           ] },
-        { q: 'Which protection mode requires redo to be written to at least one standby before the primary commits — and stalls the primary, rather than shutting it down, if no standby is available?',
+        { q: 'Which protection mode requires redo to be written to at least one standby before the primary commits — and pauses commits until NET_TIMEOUT, then continues rather than shutting down, if no standby is available?',
           options: [
             'Maximum Performance — it never waits for the standby.',
-            'Maximum Availability — no committed transaction is lost while a standby is available, but a standby outage can stall the primary.',
+            'Maximum Availability — no committed transaction is lost while a standby is available, but if the standby becomes unavailable, commits pause only until the NET_TIMEOUT threshold, after which the primary continues — it does not shut down.',
             'Maximum Protection — it shuts the primary down if it cannot write redo to a standby.',
             'Maximum Performance and Maximum Availability behave the same way here.'
           ],
           correct: 1,
-          why: 'The Broker section distinguishes the three modes: Maximum Availability requires redo to be written to at least one standby before the primary commits, so no committed transaction is lost while a standby is available — but a standby outage can stall the primary. Maximum Protection is the same guarantee with a harder edge: the primary shuts down rather than risk data loss.',
+          why: 'The Broker section distinguishes the three modes: Maximum Availability requires redo to be written to at least one standby before the primary commits, so no committed transaction is lost while a standby is available — but if the standby becomes unavailable, commits pause only until the NET_TIMEOUT threshold, after which the primary continues (temporarily operating as if in Maximum Performance) — it does not shut down. Maximum Protection is the same guarantee with a harder edge: the primary shuts down rather than risk data loss.',
           whyWrong: [
             'Maximum Performance ships redo asynchronously and the primary never waits — which is why committed transactions can be lost in a failover under this mode.',
             '',
-            'Maximum Protection is the mode that shuts the primary down. The question asks for the mode that stalls the primary instead, which is Maximum Availability.',
+            'Maximum Protection is the mode that shuts the primary down. The question asks for the mode that pauses commits until NET_TIMEOUT and then continues instead, which is Maximum Availability.',
             'The modes differ exactly on this point: Performance never waits (and can lose data), Availability waits (and can stall), Protection shuts down (rather than risk loss).'
           ] },
         { q: 'An ASM disk group uses normal redundancy and one disk fails. What happens to the data?',
@@ -1750,13 +1750,13 @@
       expected: 'VALIDATE reports the corrupt block (file and block number) if there is one; a clean database validates with no corruption reported.',
       errors: 'VALIDATE reports a corrupt block — note the file and block numbers and use BLOCKRECOVER; do not ignore the report.',
       ref: { label: 'Oracle Database Backup and Recovery Reference, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/rcmrf/' } },
-    { name: 'RESTORE DATAFILE / RECOVER DATAFILE / ALTER DATABASE DATAFILE … ONLINE', env: 'RMAN / SQL*Plus', module: 'Module 1',
-      syntax: 'RESTORE DATAFILE n; RECOVER DATAFILE n; SQL \'pdb\' \'ALTER DATABASE DATAFILE n ONLINE\';',
-      purpose: 'Restore a lost datafile from backup, recover it by applying redo, and bring it back online — the lost-datafile lab sequence. RESTORE and RECOVER run in RMAN connected to the CDB root; the ONLINE step runs in the PDB itself.',
+    { name: 'RESTORE DATAFILE / RECOVER DATAFILE / ALTER DATABASE DATAFILE … ONLINE (PDB)', env: 'RMAN / SQL*Plus', module: 'Module 1',
+      syntax: 'RESTORE DATAFILE n; RECOVER DATAFILE n; (RMAN, CDB root) then ALTER DATABASE DATAFILE n ONLINE; (SQL*Plus, PDB service)',
+      purpose: 'Restore a lost datafile from backup, recover it by applying redo, and bring it back online — the lost-datafile lab sequence. RESTORE and RECOVER run in RMAN connected to the CDB root; the ONLINE step runs in the PDB itself, in SQL*Plus connected to the PDB service. RMAN’s documented SQL command takes only a single quoted statement (SQL \'statement\'), so there is no two-string form that runs a statement in a named PDB.',
       priv: 'SYSDBA.',
-      example: 'RMAN> RESTORE DATAFILE 5;\nRMAN> RECOVER DATAFILE 5;\nRMAN> SQL \'oracle19c-pdb-lab\' \'ALTER DATABASE DATAFILE 5 ONLINE\';',
-      expected: '“restoring datafile”, “media recovery complete”, “Statement processed”; v$datafile shows the file ONLINE afterwards.',
-      errors: 'RESTORE fails with no usable backup — take a fresh full backup first and retry. RECOVER reports missing archived logs — the backup chain is incomplete; check ARCHIVELOG mode and the FRA, take a fresh full backup, and retry. The ONLINE step run in the CDB root instead of the PDB does not bring a PDB datafile online — run it in the PDB (the SQL \'pdb\' form above, or SQL*Plus connected to the PDB service). Run only on a disposable lab database with a known-good backup first.',
+      example: 'RMAN> RESTORE DATAFILE 5;\nRMAN> RECOVER DATAFILE 5;\nSQL> ALTER DATABASE DATAFILE 5 ONLINE;',
+      expected: '“restoring datafile”, “media recovery complete”, then “Database altered.” from the SQL*Plus ONLINE step; v$datafile shows the file ONLINE afterwards.',
+      errors: 'RESTORE fails with no usable backup — take a fresh full backup first and retry. RECOVER reports missing archived logs — the backup chain is incomplete; check ARCHIVELOG mode and the FRA, take a fresh full backup, and retry. The ONLINE step run in the CDB root instead of the PDB does not bring a PDB datafile online — run it in SQL*Plus connected to the PDB service. Run only on a disposable lab database with a known-good backup first.',
       ref: { label: 'Oracle Database Backup and Recovery Advanced User’s Guide, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/' } },
     { name: 'RESTORE CONTROLFILE FROM AUTOBACKUP', env: 'RMAN', module: 'Module 1',
       syntax: 'STARTUP NOMOUNT; SET DBID n; RESTORE CONTROLFILE FROM AUTOBACKUP; ALTER DATABASE MOUNT; RECOVER DATABASE; ALTER DATABASE OPEN RESETLOGS;',
@@ -1822,11 +1822,11 @@
       expected: '“no rows selected” when every file is online; otherwise the file number, name and status of each offline file.',
       errors: 'Using the wrong file number — record the file number and name from v$datafile before taking a file offline, and use your own number (5 is the lab example).',
       ref: { label: 'Oracle Database Reference, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/' } },
-    { name: 'SELECT … FROM v$recovery_file_dest_info', env: 'SQL*Plus', module: 'Module 1',
-      syntax: 'SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest_info;',
+    { name: 'SELECT … FROM v$recovery_file_dest', env: 'SQL*Plus', module: 'Module 1',
+      syntax: 'SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest;',
       purpose: 'Show FRA space used against space limit — the daily check that the FRA is not about to fill and stall archiving.',
       priv: 'A database login that can read the v$ views (SYSDBA in the lab).',
-      example: 'SQL> SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest_info;',
+      example: 'SQL> SELECT name, space_limit, space_used, space_reclaimable, number_of_files FROM v$recovery_file_dest;',
       expected: 'One row per FRA location with space limit, space used, reclaimable space and file count. Compare used against limit before every backup.',
       errors: 'FRA nearly full after a backup — check REPORT OBSOLETE and the retention policy before deleting anything, and never delete backup files by hand from the operating system.',
       ref: { label: 'Oracle Database Reference, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/refrn/' } },
@@ -1884,7 +1884,7 @@
       priv: 'A database login that can read the NLS views.',
       example: "SQL> SELECT parameter, value FROM nls_database_parameters WHERE parameter LIKE '%CHARACTERSET%';",
       expected: 'The character-set values for source and target side by side. The fix is decided before the migration, not discovered in it.',
-      errors: 'Discovering a character-set mismatch during the import — the assessment comparison is the step that prevents it. Also check DBTIMEZONE for TIMESTAMP WITH TIME ZONE data.',
+      errors: 'Discovering a character-set mismatch during the import — the assessment comparison is the step that prevents it. Also check DBTIMEZONE for TIMESTAMP WITH LOCAL TIME ZONE data.',
       ref: { label: 'Oracle Database Globalization Support Guide, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/nlspg/' } },
     { name: 'SHOW CONFIGURATION', env: 'Data Guard Broker (DGMGRL)', module: 'Module 2',
       syntax: "SHOW CONFIGURATION;",
@@ -1981,11 +1981,11 @@
         { evidence: 'RMAN log: the backup failed part-way through. Alert log: archiving errors. You have not yet looked at the FRA.',
           q: 'What do you check first?',
           options: [
-            { t: 'Query v$recovery_file_dest_info to see FRA space used against space limit.', correct: true, fb: 'Correct. The FRA query shows space used against space limit — the check that confirms whether the FRA is the problem before you change anything.' },
+            { t: 'Query v$recovery_file_dest to see FRA space used against space limit.', correct: true, fb: 'Correct. The FRA query shows space used against space limit — the check that confirms whether the FRA is the problem before you change anything.' },
             { t: 'Delete backup files by hand from the operating system to free space quickly.', correct: false, fb: 'Wrong — and dangerous. The FRA lab states it twice: delete obsolete backups only with RMAN DELETE OBSOLETE, never by hand. Hand-deleted files leave the RMAN repository believing the backups still exist, so restores then fail.' },
             { t: 'Re-run the backup immediately and hope it works this time.', correct: false, fb: 'Wrong. Re-running without diagnosing repeats the failure: if the FRA is full, the second backup fails the same way. Check the FRA first, then act on what it shows.' }
           ] },
-        { evidence: 'v$recovery_file_dest_info: the FRA is 95% full. REPORT OBSOLETE lists several backups outside the retention policy.',
+        { evidence: 'v$recovery_file_dest: the FRA is 95% full. REPORT OBSOLETE lists several backups outside the retention policy.',
           q: 'How do you reclaim space safely?',
           options: [
             { t: 'Run REPORT OBSOLETE, then DELETE OBSOLETE in RMAN to remove the obsolete backups through RMAN.', correct: true, fb: 'Correct. Retention decides which backups RMAN keeps, backups outside the policy are obsolete and can be listed with REPORT OBSOLETE, and deletion is done with DELETE OBSOLETE in RMAN — never by hand.' },
@@ -2000,7 +2000,7 @@
             { t: 'Delete the failed backup’s log so nobody sees the failure.', correct: false, fb: 'Wrong. Deleting the log hides the evidence. The workshop’s method is to keep a “what broke” log — a recovery story that includes a failure is the one an interviewer trusts.' }
           ] }
       ],
-      debrief: 'Debrief: a failed backup is usually a space problem before it is a command problem. The order was: confirm the FRA is full (v$recovery_file_dest_info), reclaim space safely through RMAN (REPORT OBSOLETE + DELETE OBSOLETE — never by hand), then re-run and prove the backup with LIST BACKUP SUMMARY, REPORT NEED BACKUP and VALIDATE. This was a simulation: no backup was taken and no FRA was filled. The real version is the Module 1 full-backup and FRA labs (Class A).' },
+      debrief: 'Debrief: a failed backup is usually a space problem before it is a command problem. The order was: confirm the FRA is full (v$recovery_file_dest), reclaim space safely through RMAN (REPORT OBSOLETE + DELETE OBSOLETE — never by hand), then re-run and prove the backup with LIST BACKUP SUMMARY, REPORT NEED BACKUP and VALIDATE. This was a simulation: no backup was taken and no FRA was filled. The real version is the Module 1 full-backup and FRA labs (Class A).' },
     { id: 'sim-db-down', title: 'Database unavailable', lesson: '#module-1',
       setup: 'SIMULATED — not a live database. SQL Developer cannot connect to the lab. The database was up yesterday. No error has been read yet — only “connection failed”.',
       stages: [
