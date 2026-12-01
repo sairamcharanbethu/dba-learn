@@ -10,7 +10,7 @@
 <meta property="og:description" content="Self-paced Oracle DBA to Cloud DBA workshop: RMAN and recovery, Data Guard, RAC and ASM, AWS RDS and OCI migration, performance, security and automation — with hands-on labs and a final capstone.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://learn.ssmedia.ca/">
-<link rel="stylesheet" href="styles.css?v=20261129-e1">
+<link rel="stylesheet" href="styles.css?v=20261201-p2">
 </head>
 <body>
 <div id="readProgress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
@@ -30,11 +30,27 @@
     <p class="sidebar-group">Learning</p>
     <ul class="sidebar-list">
       <li><a href="#overview" data-section="overview">Overview <span class="side-count" id="side-overview-count">0 / 54</span></a></li>
-      <li><a href="#module-1" data-section="module-1">Module 1 — RMAN &amp; Recovery <span class="side-count" id="side-module-1-count">0 / 14</span></a></li>
-      <li><a href="#module-2" data-section="module-2">Module 2 — High Availability <span class="side-count" id="side-module-2-count">0 / 11</span></a></li>
-      <li><a href="#module-3" data-section="module-3">Module 3 — Cloud DBA &amp; Migration <span class="side-count" id="side-module-3-count">0 / 12</span></a></li>
-      <li><a href="#module-4" data-section="module-4">Module 4 — Performance, Security &amp; Automation <span class="side-count" id="side-module-4-count">0 / 11</span></a></li>
-      <li><a href="#final-capstone" data-section="final-capstone">Final Capstone <span class="side-count" id="side-final-capstone-count">0 / 6</span></a></li>
+      <li><a href="#module-1" data-section="module-1">Module 1 — RMAN &amp; Recovery <span class="side-count" id="side-module-1-count">0 / 14</span></a>
+        <ul class="sidebar-lessons" aria-label="Module 1 lessons" data-module="module-1">
+          <!-- LESSON PHASE 2 (2026-12-01): the full lesson list is rendered
+               here from LESSON_CONTENT by renderSidebarLessons() in app.js
+               (TASK_REGISTRY order, one link per lesson, with a ✓ dot).
+               The 3 static links that were here (reference lesson + the
+               #m1-fra / #m1-rto topic shortcuts) are replaced by that list. -->
+        </ul>
+      </li>
+      <li><a href="#module-2" data-section="module-2">Module 2 — High Availability <span class="side-count" id="side-module-2-count">0 / 11</span></a>
+        <ul class="sidebar-lessons" aria-label="Module 2 lessons" data-module="module-2"></ul>
+      </li>
+      <li><a href="#module-3" data-section="module-3">Module 3 — Cloud DBA &amp; Migration <span class="side-count" id="side-module-3-count">0 / 12</span></a>
+        <ul class="sidebar-lessons" aria-label="Module 3 lessons" data-module="module-3"></ul>
+      </li>
+      <li><a href="#module-4" data-section="module-4">Module 4 — Performance, Security &amp; Automation <span class="side-count" id="side-module-4-count">0 / 11</span></a>
+        <ul class="sidebar-lessons" aria-label="Module 4 lessons" data-module="module-4"></ul>
+      </li>
+      <li><a href="#final-capstone" data-section="final-capstone">Final Capstone <span class="side-count" id="side-final-capstone-count">0 / 6</span></a>
+        <ul class="sidebar-lessons" aria-label="Final Capstone lessons" data-module="final-capstone"></ul>
+      </li>
     </ul>
     <p class="sidebar-group">Tools</p>
     <ul class="sidebar-list">
@@ -511,173 +527,212 @@ RMAN&gt; RECOVER DATABASE;</code></pre>
       <li>A disaster-recovery test restores the backup but never opens the database or runs a query. What does it prove, and what does it not prove?</li>
     </ol></div>
     <div class="interview-prep"><p><strong>Interview questions.</strong> Our RPO is 15 minutes and our RTO is 2 hours — how would you prove we meet them? Recovery stops with an archived log missing — what do you do, in order?</p></div>
-    <h3>Lab exercises</h3>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m1-sqldev"> Test the SQL Developer connection to your own host (service <code>oracle19c-pdb-lab</code>, as <code>LAB_USERNAME</code>, listener port 1521). Record the result.</label></li>
-      <li><label><input type="checkbox" data-task="m1-full-backup"> Full backup of oracle19c-pdb-lab, then LIST BACKUP SUMMARY and REPORT NEED BACKUP. Record backup size, time, and location.</label></li>
-      <li><label><input type="checkbox" data-task="m1-incr"> Incremental level 1 backup after a change. Restore one dropped table to a point in time — use RMAN TSPITR (RECOVER TABLE … UNTIL TIME) or FLASHBACK TABLE … TO BEFORE DROP, and note which one you used. Document the exact commands.</label></li>
-      <li><label><input type="checkbox" data-task="m1-lost-datafile"> Simulate a lost datafile: take one datafile offline, restore it, recover it, bring it online. Time each step.</label></li>
-      <li><label><input type="checkbox" data-task="m1-lost-controlfile"> Simulate a lost controlfile: restore from autobackup. Record the DBID you set, and whether you needed SET DBID (no recovery catalog) or skipped it (recovery catalog).</label></li>
-      <li><label><input type="checkbox" data-task="m1-lost-spfile"> Simulate a lost SPFILE: restore it from autobackup (Path A). If the instance is still running, use CREATE SPFILE FROM MEMORY instead (Path B), and note which path you used. Record the DBID you needed and verify the restored SPFILE loads on restart.</label></li>
-      <li><label><input type="checkbox" data-task="m1-corruption"> Block corruption check: RMAN VALIDATE DATABASE, then block media recovery on a deliberately corrupted disposable test tablespace. Record the result.</label></li>
-      <li><label><input type="checkbox" data-task="m1-fra-perf"> FRA and backup performance: measure a backup with parallelism 1 vs 4, record FRA usage and timings, and decide the parallelism setting with numbers. <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></label></li>
-      <li><label><input type="checkbox" data-task="m1-rto-dr"> Archived redo log recovery and disaster-recovery test: restore missing archived logs from backup, recover, and time a full DR test against the RTO/RPO you wrote down first. <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></label></li>
-    </ul>
+
 
     <h3>Lab details — classification, safety and cleanup</h3>
     <p>Each lab below states its objective, prerequisites, classification, required infrastructure and permissions, duration, starting state, steps, commands and execution environment, expected output, verification, common errors, cleanup and rollback, evidence to capture, and completion criteria. Tick the checkbox only when the completion criteria are met.</p>
 
-    <div class="lab-detail">
-      <h4>Lab: Test the SQL Developer connection <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Prove the SQL Developer connection to your own lab works before Module 1 starts.</p>
-      <p><strong>Prerequisites:</strong> Lab database up, listener on port 1521, service <code>oracle19c-pdb-lab</code>, a lab username and password you control.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A database login (<code>LAB_USERNAME</code>). <strong>Estimated duration:</strong> 15 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open, listener running.</p>
-      <p><strong>Steps:</strong> 1. Create the connection in SQL Developer with your own host, port 1521, service <code>oracle19c-pdb-lab</code>, and <code>LAB_USERNAME</code>. 2. Use the Test button. 3. Connect and run a trivial query (<code>SELECT SYSDATE FROM DUAL;</code> in SQL*Plus or the SQL Developer worksheet).</p>
-      <p><strong>Commands and execution environment:</strong> SQL Developer worksheet / SQL*Plus — <code>SELECT SYSDATE FROM DUAL;</code></p>
-      <p><strong>Expected output:</strong> Test status "Success"; the query returns one row with the current date and time.</p>
-      <p><strong>Verification:</strong> The connection test succeeds and a query returns a row.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Listener not running (start the listener on the lab host and re-test); wrong service name (check the service with the listener status output); wrong host or port (check the connection details against the lab setup).</p>
-      <p><strong>Cleanup and rollback:</strong> None — a client connection changes nothing on the database. Delete the saved connection if you no longer want it.</p>
-      <p><strong>Evidence to capture:</strong> A note of the successful test (never the password). <strong>Completion criteria:</strong> Connection test succeeds and the result is recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-sqldev.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-sqldev" data-lesson="m1-sqldev">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-sqldev checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-sqldev"> Test the SQL Developer connection to your own host (service oracle19c-pdb-lab, as LAB_USERNAME, listener port 1521). Record the result.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Full backup and backup reporting <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Take a full backup, prove it is listed, and prove no backup is needed afterwards.</p>
-      <p><strong>Prerequisites:</strong> Lab database open; fast recovery area configured; control-file autobackup on (see Commands to run above); enough free space in the fast recovery area for the backup.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> SYSDBA (RMAN target connection). <strong>Estimated duration:</strong> 30 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; no full backup taken yet in this lab, or the previous backup is known to be old.</p>
-      <p><strong>Steps:</strong> 1. In RMAN, run <code>SHOW ALL;</code> and <code>CONFIGURE CONTROLFILE AUTOBACKUP ON;</code> 2. Run <code>BACKUP DATABASE PLUS ARCHIVELOG;</code> 3. Run <code>LIST BACKUP SUMMARY;</code> and <code>REPORT NEED BACKUP;</code></p>
-      <p><strong>Commands and execution environment:</strong> RMAN — see the first command block in Commands to run above.</p>
-      <p><strong>Expected output:</strong> "backup set complete" and "backup completed"; the LIST BACKUP output shows the new backup; REPORT NEED BACKUP reports no files needing backup.</p>
-      <p><strong>Verification:</strong> LIST BACKUP SUMMARY shows the backup with today's completion time; REPORT NEED BACKUP shows nothing outstanding. <strong>Backup validation:</strong> run <code>VALIDATE DATABASE;</code> in RMAN (checks for physical corruption) and, for the capstone, <code>RESTORE VALIDATE;</code> (proves the backup pieces can be read back). Record both results — a backup that has never been validated is not a known-good backup.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Backup fails because the fast recovery area is full — clear obsolete backups with <code>REPORT OBSOLETE;</code> and <code>DELETE OBSOLETE;</code> in RMAN, or enlarge the fast recovery area, then re-run. A backup that cannot be listed afterwards was not written where RMAN expects — check the channel and destination in <code>SHOW ALL;</code>.</p>
-      <p><strong>Cleanup and rollback:</strong> Do not delete the backup you just took — it is the known-good backup the destructive labs below depend on. A backup changes no data, so there is nothing to roll back.</p>
-      <p><strong>Evidence to capture:</strong> Backup size, elapsed time, location, and the LIST BACKUP SUMMARY output. <strong>Completion criteria:</strong> Full backup completed; LIST BACKUP SUMMARY and REPORT NEED BACKUP recorded.</p>
+    <!-- === LESSON PHASE 1 (2026-11-30): reference lesson. ===
+         The full A–M lesson for m1-full-backup is data in lessons.js and is
+         rendered here by renderLessons() in app.js. This shell replaces the
+         old static "Lab: Full backup and backup reporting" lab-detail block;
+         that block's content is preserved verbatim inside the lesson object
+         (guided procedure core, verification, troubleshooting, cleanup,
+         evidence, completion criteria). The task checkbox now lives in the
+         lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-m1-full-backup" data-lesson="m1-full-backup">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-full-backup checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-full-backup"> Full backup of oracle19c-pdb-lab, then LIST BACKUP SUMMARY and REPORT NEED BACKUP. Record backup size, time, and location.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Incremental backup and point-in-time table restore <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> This lab drops a table. Use a disposable test table you create for this lab only — never a table you care about, and never a production table. A <strong>known-good full backup is required before you start</strong> (do the full backup lab first). If the recovery goes wrong, restore from that backup.</p>
-      <p><strong>Objective:</strong> Take a level 1 incremental backup after a change, then restore one dropped table to a point in time.</p>
-      <p><strong>Prerequisites:</strong> A level 0 (full) backup already taken; a disposable test table with a few rows; note the time just before you drop it.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> SYSDBA (RMAN target connection) and a schema user that can create and drop the test table. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; level 0 backup exists and validates; test table created with rows counted.</p>
-      <p><strong>Steps:</strong> 1. Create the test table and insert rows; record the row count. 2. In RMAN, run <code>BACKUP INCREMENTAL LEVEL 1 DATABASE;</code> 3. Drop the test table and note the exact time. 4. Recover it with RMAN TSPITR (<code>RECOVER TABLE … UNTIL TIME</code>) or with <code>FLASHBACK TABLE … TO BEFORE DROP</code> — note which one you used. 5. Count the rows again.</p>
-      <p><strong>Commands and execution environment:</strong> RMAN for the incremental backup and TSPITR; SQL*Plus for the flashback option and the row counts.</p>
-      <p><strong>Expected output:</strong> Incremental backup completes; the recovery reports the table recovered; the row count after recovery matches the count before the drop.</p>
-      <p><strong>Verification:</strong> <code>SELECT COUNT(*)</code> on the recovered table matches the pre-drop count, and the table is usable.</p>
-      <p><strong>Common errors / troubleshooting:</strong> TSPITR creates an auxiliary instance automatically and needs free space — if it fails for space, free space in the fast recovery area and retry. Flashback to before drop fails if the table was dropped with PURGE or the recycle bin is disabled — use TSPITR instead in that case.</p>
-      <p><strong>Cleanup and rollback:</strong> Drop the recovered test table when the lab is done; the incremental backup stays as part of the backup set. If the recovery goes wrong, stop and restore from the known-good full backup — do not keep retrying on the same database.</p>
-      <p><strong>Evidence to capture:</strong> Commands used, which method (TSPITR or flashback), before and after row counts, timings. <strong>Completion criteria:</strong> Table restored to the point in time, row counts match, method documented.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-incr.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-incr" data-lesson="m1-incr">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-incr checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-incr"> Incremental level 1 backup after a change. Restore one dropped table to a point in time — use RMAN TSPITR (RECOVER TABLE … UNTIL TIME) or FLASHBACK TABLE … TO BEFORE DROP, and note which one you used. Document the exact commands.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Lost datafile recovery <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> This lab takes a datafile offline to simulate losing it. Run it <strong>only on a disposable lab database</strong> — never on a database you care about, and never on production. A <strong>known-good backup is required before you start</strong> (do the full backup lab first, and prove it validates). Use a datafile belonging to a disposable test tablespace, not SYSTEM or SYSAUX.</p>
-      <p><strong>Objective:</strong> Simulate a lost datafile and recover it, timing each step.</p>
-      <p><strong>Prerequisites:</strong> Known-good full backup (validated); you know which datafile you will take offline — record its file number and name from <code>v$datafile</code> first.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab (disposable). <strong>Required permissions:</strong> SYSDBA. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; all datafiles ONLINE; known-good backup exists.</p>
-      <p><strong>Steps:</strong> 1. In SQL*Plus connected to the PDB (service <code>oracle19c-pdb-lab</code>), note the datafile (<code>SELECT file#, name, status FROM v$datafile WHERE file# = 5;</code> — use your own file number). 2. In the same PDB session, take it offline: <code>ALTER DATABASE DATAFILE 5 OFFLINE;</code> 3. In RMAN connected to the CDB root: <code>RESTORE DATAFILE 5;</code> then <code>RECOVER DATAFILE 5;</code> 4. In SQL*Plus connected to the PDB service, bring it online: <code>ALTER DATABASE DATAFILE 5 ONLINE;</code> (see Commands to run above). 5. Verify.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus connected to the PDB service for the offline step, the ONLINE step and the <code>v$datafile</code> checks; RMAN connected to the CDB root for RESTORE and RECOVER. The ONLINE step runs in SQL*Plus connected to the PDB — RMAN's documented <code>SQL</code> command takes only a single quoted statement, so there is no two-string form that runs it in a named PDB.</p>
-      <p><strong>Expected output:</strong> "restoring datafile", "media recovery complete", then "Database altered." from the SQL*Plus ONLINE step (see the expected output above).</p>
-      <p><strong>Verification:</strong> <code>v$datafile</code> shows the file ONLINE; a query against a table in that tablespace succeeds.</p>
-      <p><strong>Common errors / troubleshooting:</strong> RESTORE fails because there is no usable backup — take a fresh full backup first and retry. RECOVER reports missing archived logs — the backup chain is incomplete; check that archivelog mode and the fast recovery area are configured, take a fresh full backup, and retry. The ONLINE step run in the CDB root instead of the PDB does not bring a PDB datafile online — run it in SQL*Plus connected to the PDB service.</p>
-      <p><strong>Cleanup and rollback:</strong> The recovered datafile is the rollback — the database is back to its pre-lab state. If recovery fails, restore the whole database from the known-good backup, or rebuild the lab PDB from its backup. Take a fresh full backup after the lab so the next destructive lab starts from a known-good state.</p>
-      <p><strong>Evidence to capture:</strong> Timings per step, commands used, <code>v$datafile</code> output before and after. <strong>Completion criteria:</strong> Datafile ONLINE, queries against the tablespace work, timings recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-lost-datafile.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-lost-datafile" data-lesson="m1-lost-datafile">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-lost-datafile checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-lost-datafile"> Simulate a lost datafile: take one datafile offline, restore it, recover it, bring it online. Time each step.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Lost control file recovery <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> This lab simulates losing every copy of the control file. Run it <strong>only on a disposable lab database</strong> — never on a database you care about, and never on production. A <strong>known-good backup is required before you start</strong>, control-file autobackup must be ON, and the DBID must be written down outside the database first (you cannot read it from a database you have just lost).</p>
-      <p><strong>Objective:</strong> Restore the control file from autobackup and open the database.</p>
-      <p><strong>Prerequisites:</strong> <code>CONFIGURE CONTROLFILE AUTOBACKUP ON</code>; DBID recorded outside the database; you know the autobackup location (the alert log records it); you know whether you use a recovery catalog — without a catalog, <code>SET DBID</code> is required; with a catalog, skip it (see the control-file recovery section above).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab (disposable). <strong>Required permissions:</strong> SYSDBA. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; autobackup on; DBID recorded; known-good backup exists.</p>
-      <p><strong>Steps:</strong> 1. Simulate the loss on the disposable lab (remove or rename the control file copies while the instance is down, or follow the lab's own procedure — never delete files on a database you care about). 2. In RMAN: <code>STARTUP NOMOUNT;</code> then <code>SET DBID 1234567890;</code> (your DBID, only when no recovery catalog is in use), then <code>RESTORE CONTROLFILE FROM AUTOBACKUP;</code> 3. <code>ALTER DATABASE MOUNT;</code> 4. <code>RECOVER DATABASE;</code> 5. <code>ALTER DATABASE OPEN RESETLOGS;</code></p>
-      <p><strong>Commands and execution environment:</strong> RMAN — see the control-file recovery block above.</p>
-      <p><strong>Expected output:</strong> "control file restore from AUTOBACKUP complete", "database mounted", "media recovery complete", "database opened".</p>
-      <p><strong>Verification:</strong> Database is open; then take a new full backup immediately — backups taken before the RESETLOGS cannot recover the database past that point.</p>
-      <p><strong>Common errors / troubleshooting:</strong> <code>SET DBID</code> forgotten with no catalog — RMAN cannot find the autobackup; set the DBID and retry from NOMOUNT. Autobackup format changed from the default — set the format first inside a RUN block (see the section above). Opening without RESETLOGS after a backup control file — recovery with a backup control file always ends in <code>ALTER DATABASE OPEN RESETLOGS</code>.</p>
-      <p><strong>Cleanup and rollback:</strong> The new full backup after RESETLOGS is the cleanup. If the restore fails, repeat from NOMOUNT with the correct DBID and the autobackup file itself (<code>RESTORE CONTROLFILE FROM 'filename';</code>), or rebuild the lab from its backup.</p>
-      <p><strong>Evidence to capture:</strong> The DBID you set, whether you needed SET DBID (no catalog) or skipped it (catalog), the autobackup location, timings. <strong>Completion criteria:</strong> Database open after RESETLOGS, new full backup taken, DBID handling recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-lost-controlfile.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-lost-controlfile" data-lesson="m1-lost-controlfile">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-lost-controlfile checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-lost-controlfile"> Simulate a lost controlfile: restore from autobackup. Record the DBID you set, and whether you needed SET DBID (no recovery catalog) or skipped it (recovery catalog).</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Lost SPFILE recovery <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> This lab simulates losing the SPFILE, so the instance will not start normally until it is restored. Run it <strong>only on a disposable lab database</strong> — never on a database you care about, and never on production. A <strong>known-good backup is required before you start</strong>, control-file autobackup must be ON, and the DBID must be written down outside the database first.</p>
-      <p><strong>Objective:</strong> Restore the SPFILE from autobackup (Path A) or recreate it from memory (Path B), and prove the instance restarts from it.</p>
-      <p><strong>Prerequisites:</strong> Control-file autobackup on; DBID recorded; you know which path applies — instance down, use Path A; instance still running, use Path B (<code>CREATE SPFILE FROM MEMORY;</code>); no autobackup, use Path C (rebuild a PFILE from the alert log). See the SPFILE recovery section above.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab (disposable). <strong>Required permissions:</strong> SYSDBA. <strong>Estimated duration:</strong> 30 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; autobackup on; DBID recorded; known-good backup exists.</p>
-      <p><strong>Steps (Path A):</strong> 1. In RMAN: <code>SET DBID 1234567890;</code> (your DBID, when no recovery catalog is in use). 2. <code>STARTUP FORCE NOMOUNT;</code> 3. <code>RESTORE SPFILE FROM AUTOBACKUP;</code> 4. <code>SHUTDOWN IMMEDIATE;</code> 5. <code>STARTUP;</code> — the restart is required so the instance reads the restored SPFILE. Path B and Path C are in the SPFILE recovery section above.</p>
-      <p><strong>Commands and execution environment:</strong> RMAN for Path A; SQL*Plus as SYSDBA for Paths B and C.</p>
-      <p><strong>Expected output:</strong> "restoring spfile from AUTOBACKUP", then shutdown and a clean startup with the database mounted and opened (see the expected output above).</p>
-      <p><strong>Verification:</strong> In SQL*Plus, <code>SHOW PARAMETER spfile;</code> returns a value; restart the instance and confirm it comes up from the SPFILE.</p>
-      <p><strong>Common errors / troubleshooting:</strong> DBID not set — the autobackup is not found; set the DBID and retry. Restoring the SPFILE but not restarting — the instance keeps running on the dummy parameter file; restart it. Autobackups not in the default format — set the format first (see Path A notes above).</p>
-      <p><strong>Cleanup and rollback:</strong> The restart proves the rollback. If the restored SPFILE has wrong values, recreate it from the PFILE / alert-log values, or restore again from an earlier autobackup.</p>
-      <p><strong>Evidence to capture:</strong> Which path you used (A, B, or C), the DBID you needed, the verification output. <strong>Completion criteria:</strong> SPFILE restored, instance restarted from it, verified.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-lost-spfile.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-lost-spfile" data-lesson="m1-lost-spfile">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-lost-spfile checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-lost-spfile"> Simulate a lost SPFILE: restore it from autobackup (Path A). If the instance is still running, use CREATE SPFILE FROM MEMORY instead (Path B), and note which path you used. Record the DBID you needed and verify the restored SPFILE loads on restart.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Block corruption check and block media recovery <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> This lab deliberately corrupts a datafile block. Corrupt a block only in a <strong>disposable test tablespace</strong> you create for this lab — never in a tablespace you care about, and never on production. A <strong>known-good backup is required before you start</strong>, because block media recovery reads the block from the backup.</p>
-      <p><strong>Objective:</strong> Detect corruption with RMAN VALIDATE and recover the corrupt block with block media recovery.</p>
-      <p><strong>Prerequisites:</strong> Known-good backup; a disposable test tablespace with a test table; you know how to find the corrupt block number from the VALIDATE output or from <code>v$database_block_corruption</code>.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> SYSDBA. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; test tablespace created; known-good backup exists.</p>
-      <p><strong>Steps:</strong> 1. In RMAN, run <code>VALIDATE DATABASE;</code> (or <code>VALIDATE DATAFILE n;</code> for the test datafile) to confirm the starting state is clean. 2. Deliberately corrupt one block in the disposable test datafile (for example by overwriting part of the file while the database is down, following your lab's own procedure — never on a file you care about). 3. Re-run VALIDATE and note the corrupt block number. 4. In RMAN, run <code>BLOCKRECOVER DATAFILE n BLOCK m;</code> with the file and block numbers from the VALIDATE output. 5. Re-run VALIDATE to confirm the database is clean.</p>
-      <p><strong>Commands and execution environment:</strong> RMAN for VALIDATE and BLOCKRECOVER; SQL*Plus for <code>SELECT * FROM v$database_block_corruption;</code></p>
-      <p><strong>Expected output:</strong> VALIDATE reports the corrupt block; BLOCKRECOVER reports media recovery complete; the second VALIDATE reports no corruption; <code>v$database_block_corruption</code> returns no rows.</p>
-      <p><strong>Verification:</strong> <code>v$database_block_corruption</code> returns no rows and VALIDATE is clean.</p>
-      <p><strong>Common errors / troubleshooting:</strong> BLOCKRECOVER with the wrong block number — re-check the VALIDATE output and the corruption view. No usable backup — block media recovery needs the backup; take one first and retry.</p>
-      <p><strong>Cleanup and rollback:</strong> Drop the test tablespace and test table when the lab is done; take a fresh full backup after the lab.</p>
-      <p><strong>Evidence to capture:</strong> VALIDATE output before and after, the block recovered, timings. <strong>Completion criteria:</strong> Corruption found, block recovered, VALIDATE clean, result recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-corruption.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-corruption" data-lesson="m1-corruption">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-corruption checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-corruption"> Block corruption check: RMAN VALIDATE DATABASE, then block media recovery on a deliberately corrupted disposable test tablespace. Record the result.</label></p>
     </div>
 
 
-    <div class="lab-detail">
-      <h4>Lab: FRA management and backup performance <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Measure a backup with parallelism 1 versus parallelism 4, record FRA usage, and decide the parallelism setting with numbers.</p>
-      <p><strong>Prerequisites:</strong> Full-backup lab done; lab database in ARCHIVELOG mode with an FRA configured; record the current parallelism from <code>SHOW ALL;</code> before you change it.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> SYSDBA (RMAN target connection). <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; a full backup timing with parallelism 1 already recorded (or take one now and record it as the baseline).</p>
-      <p><strong>Steps:</strong> 1. In RMAN, record <code>SHOW ALL;</code> and the current parallelism. 2. Run a full backup and record the elapsed time. 3. Set <code>CONFIGURE DEVICE TYPE DISK PARALLELISM 4;</code> and run the backup again; record the elapsed time and the channel lines in the log. 4. In SQL*Plus, query <code>v$recovery_file_dest</code> and record space used against space limit. 5. Run <code>REPORT OBSOLETE;</code> in RMAN and record what is obsolete under the current retention policy — do not delete anything yet.</p>
-      <p><strong>Commands and execution environment:</strong> RMAN and SQL*Plus — see the FRA and parallelism block above.</p>
-      <p><strong>Expected output:</strong> Four channels in the backup log; a shorter elapsed time than the parallelism-1 baseline (or a measured result showing no improvement, with the bottleneck named); the FRA query showing used versus limit.</p>
-      <p><strong>Verification:</strong> Two timings recorded (parallelism 1 and 4) and the FRA usage recorded; the chosen parallelism is justified by the numbers, not by a guess.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Raising parallelism and seeing no improvement — the limit is the disk or I/O path, not the channel count; check where the time goes before raising it further. FRA nearly full after the second backup — check <code>REPORT OBSOLETE;</code> and the retention policy before deleting anything, and never delete backup files by hand from the operating system.</p>
-      <p><strong>Cleanup and rollback:</strong> Restore the original parallelism setting with <code>CONFIGURE DEVICE TYPE DISK PARALLELISM 1;</code> (or the value you recorded) if you do not want to keep 4. Keep both backups — they are part of the known-good backup set. Delete obsolete backups only with RMAN <code>DELETE OBSOLETE;</code>, never by hand.</p>
-      <p><strong>Evidence to capture:</strong> Both timings, the channel lines, the FRA query output, the REPORT OBSOLETE output. <strong>Completion criteria:</strong> Timings compared, FRA usage recorded, parallelism decision written with numbers.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-fra-perf.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-fra-perf" data-lesson="m1-fra-perf">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-fra-perf checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-fra-perf"> FRA and backup performance: measure a backup with parallelism 1 vs 4, record FRA usage and timings, and decide the parallelism setting with numbers.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Archived redo log recovery and disaster-recovery test <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Destructive lab.</strong> The recovery part of this lab runs on a disposable lab database with a known-good backup taken first — never on a database you care about, and never on production. The disaster-recovery test restores to a separate database on the lab host: it proves the restore / recover / open sequence and its timings, but it does <strong>not</strong> prove recovery at a second site — that needs a standby database or a second host (see Module 2).</p>
-      <p><strong>Objective:</strong> Restore missing archived logs from backup and recover, then time a full disaster-recovery test and compare it with the RTO and RPO you wrote down first.</p>
-      <p><strong>Prerequisites:</strong> Known-good full backup (validated); lab database in ARCHIVELOG mode; the RTO and RPO targets written down before the test — a test without targets proves nothing.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab (disposable) with enough free space for a restored copy. <strong>Required permissions:</strong> SYSDBA. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Database open; archived logs exist in the FRA and in backup; RTO and RPO targets written down.</p>
-      <p><strong>Steps:</strong> 1. Write the RTO and RPO targets and how each will be measured. 2. Pick a range of archived logs, note their sequence numbers from <code>v$archived_log</code>, and restore them from backup with <code>RESTORE ARCHIVELOG FROM SEQUENCE … UNTIL SEQUENCE …;</code> 3. Run <code>RECOVER DATABASE;</code> and confirm it applies the restored logs. 4. Disaster-recovery test: restore the full backup set to a separate database on the lab host using your lab's documented clone / restore procedure, recover it, open it, and run the verification queries (row counts on two business tables, plus a check that the database is open and usable). 5. Record the timing of every step and compare with the RTO and RPO targets.</p>
-      <p><strong>Commands and execution environment:</strong> RMAN for the archivelog restore and recovery; SQL*Plus for the <code>v$archived_log</code> checks and the verification queries — see the archived redo log block above.</p>
-      <p><strong>Expected output:</strong> "media recovery complete" after the archivelog restore; the restored copy opens and the verification queries return the expected rows; a timing table with one row per step.</p>
-      <p><strong>Verification:</strong> Recovery applied the restored logs; the DR test database opens and passes its verification queries; every step's timing is recorded against the RTO/RPO targets, with a pass or fail per target.</p>
-      <p><strong>Common errors / troubleshooting:</strong> The restore reports a log not found in backup — the backup chain is incomplete; take a fresh full backup plus archivelog backup and retry. The DR test passes the restore but fails to open — read the alert log for the first error rather than re-running the restore; a missing log and a missing datafile fail in different places.</p>
-      <p><strong>Cleanup and rollback:</strong> Drop the restored test database when the test is done and reclaim its space; the source lab database is unchanged. If the recovery goes wrong, stop and restore from the known-good backup — do not keep retrying on the same database.</p>
-      <p><strong>Evidence to capture:</strong> The RTO/RPO targets, the restored log sequence numbers, the timing table, the verification query results, pass/fail per target. <strong>Completion criteria:</strong> Archived logs restored and applied; DR test timed end to end; RTO/RPO verdict written.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-rto-dr.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-rto-dr" data-lesson="m1-rto-dr">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-rto-dr checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-rto-dr"> Archived redo log recovery and disaster-recovery test: restore missing archived logs from backup, recover, and time a full DR test against the RTO/RPO you wrote down first.</label></p>
     </div>
 
     <h3>Capstone project — Recovery Runbook</h3>
     <p>Deliverable: a written Recovery Runbook, with timings from the lab.</p>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m1-cap-backup"> Capstone: backup schedule written — full, incremental, retention, validation, crosscheck.</label></li>
-      <li><label><input type="checkbox" data-task="m1-cap-datafile"> Capstone: lost datafile restore done in the lab, with timings recorded.</label></li>
-      <li><label><input type="checkbox" data-task="m1-cap-controlfile"> Capstone: lost controlfile restore done in the lab, with timings recorded.</label></li>
-      <li><label><input type="checkbox" data-task="m1-cap-validate"> Capstone: RESTORE VALIDATE run, proving the backup is good. Record the result.</label></li>
-      <li><label><input type="checkbox" data-task="m1-cap-story"> Capstone: one written story — a backup / recovery you owned, in Situation, Task, Action, Result form, with numbers.</label></li>
-    </ul>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-cap-backup.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-cap-backup" data-lesson="m1-cap-backup">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-cap-backup checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-cap-backup"> Capstone: backup schedule written — full, incremental, retention, validation, crosscheck.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-cap-datafile.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-cap-datafile" data-lesson="m1-cap-datafile">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-cap-datafile checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-cap-datafile"> Capstone: lost datafile restore done in the lab, with timings recorded.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-cap-controlfile.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-cap-controlfile" data-lesson="m1-cap-controlfile">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-cap-controlfile checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-cap-controlfile"> Capstone: lost controlfile restore done in the lab, with timings recorded.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-cap-validate.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-cap-validate" data-lesson="m1-cap-validate">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-cap-validate checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-cap-validate"> Capstone: RESTORE VALIDATE run, proving the backup is good. Record the result.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 1 lesson for m1-cap-story.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m1-cap-story" data-lesson="m1-cap-story">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m1-cap-story checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m1-cap-story"> Capstone: one written story — a backup / recovery you owned, in Situation, Task, Action, Result form, with numbers.</label></p>
+    </div>
     <p><strong>Acceptance criteria:</strong> The runbook lists the exact commands for each scenario, the timings from the lab, and the proof that the backup validates. A reader who has never seen the lab can follow it and get the same result. The runbook also states the RTO and RPO it is designed to meet and the disaster-recovery test that proves them.</p>
 
     <h3>Interview questions this module answers</h3>
@@ -910,141 +965,167 @@ SQL&gt; ALTER DISKGROUP DATA ADD FAILGROUP fg1 DISK '/dev/disk1' REBALANCE POWER
       <li>Rebalance power 1 vs power 11: what is faster, what does it cost the running database, and when would you pick each?</li>
     </ol></div>
     <div class="interview-prep"><p><strong>Interview questions.</strong> How do failure groups change what happens when a disk fails? How do you patch a RAC cluster without downtime — and how do you prove each node is good before moving to the next?</p></div>
-    <h3>Lab exercises</h3>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m2-lag"> Data Guard lag diagnosis (simulation — the single-instance lab has no standby database): list the views, what each lag number means, and the 5 causes of apply lag, in order. <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-decision"> Switchover vs failover decision tree (planning exercise — no standby to switch over in the single-instance lab), written as a flowchart. When do you switchover, when do you failover, who approves it? <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-rac-failure"> RAC node failure simulation: what users see, what the surviving node does, what you check first — alert log, CRS log, interconnect. Write it as a 10-step incident runbook. <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-asm"> ASM design (conceptual — the single-instance lab has no ASM or Grid Infrastructure): design a disk group for a new database — redundancy, size, rebalance power. Explain the trade-off in one paragraph. <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-patching"> Patching runbook (planning exercise): pre-checks, backup before patch, datapatch, post-checks, rollback plan. <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-broker-fsfo"> Data Guard Broker walkthrough: standby redo log design, protection-mode comparison, Fast-Start Failover and observer plan (simulation). <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-      <li><label><input type="checkbox" data-task="m2-services-asm"> RAC services and Clusterware design + ASM failure-group and rebalance plan, with the rolling-maintenance sequence (simulation). <span class="lab-class lab-class-c">Class C — Simulation</span></label></li>
-    </ul>
+
 
     <h3>Lab details — classification, safety and cleanup</h3>
     <p>Module 2 is different from Module 1: the single-instance lab has no standby database, no RAC cluster, and no ASM. Every lab in this module is therefore a simulation or a planning exercise (Class C). Each detail below states what is missing, what you get from the walkthrough instead, and what you would need to execute it for real. Do not present any of this work as hands-on Data Guard, RAC, or ASM experience.</p>
 
-    <div class="lab-detail">
-      <h4>Lab: Data Guard lag diagnosis <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> The single-instance lab has no standby database, so there is no transport lag or apply lag to measure here. You will walk through the diagnostic queries and the example output and write the runbook. Do not present this as having diagnosed a live standby.</p>
-      <p><strong>Objective:</strong> Know which view answers which lag question, and list the causes of apply lag in the order you would check them.</p>
-      <p><strong>Prerequisites:</strong> Read the Data Guard concepts in "What to learn" above; read the command blocks above.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a primary + physical standby pair with Data Guard Broker. <strong>Required permissions:</strong> On a real pair: a database login that can read <code>v$dataguard_stats</code>, <code>v$archive_dest_status</code> and <code>v$database</code>, and DGMGRL access where a broker is in place. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> No standby in this lab — the walkthrough starts from the example output in Commands to run above.</p>
-      <p><strong>Steps:</strong> 1. <code>v$dataguard_stats</code> — read transport lag (redo not yet shipped) versus apply lag (redo shipped but not yet applied). 2. <code>v$archive_dest_status</code> — per-destination status and error. 3. <code>v$database</code> — database role, open mode, protection mode. 4. DGMGRL: <code>SHOW CONFIGURATION;</code>, <code>SHOW DATABASE VERBOSE 'labdb';</code>, <code>VALIDATE DATABASE 'labdb';</code> 5. List the causes of apply lag in the order you would check them, with the evidence each one leaves in the views above.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the views; DGMGRL for the broker commands — see Commands to run above. On this lab, walk through them and record what each one would report.</p>
-      <p><strong>Expected output:</strong> The example output above (lag 0 seconds on a healthy pair; "Ready for Switchover: Yes" comes from VALIDATE DATABASE, not from SHOW CONFIGURATION).</p>
-      <p><strong>Verification:</strong> You can state, for each view, what value would prove lag and what the next check is. There is no live standby to verify against — say so in your notes.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Confusing transport lag with apply lag — they point at different fixes (shipping versus applying). Reading SHOW CONFIGURATION for "Ready for Switchover" — that line comes from VALIDATE DATABASE (noted above).</p>
-      <p><strong>Cleanup and rollback:</strong> None — nothing was changed; this is a read-only walkthrough.</p>
-      <p><strong>Evidence to capture:</strong> The view-to-question mapping, the ordered cause list, the runbook. <strong>Completion criteria:</strong> Mapping and ordered list written, with the evidence each cause leaves.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-lag.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-lag" data-lesson="m2-lag">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-lag checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-lag"> Data Guard lag diagnosis (simulation — the single-instance lab has no standby database): list the views, what each lag number means, and the 5 causes of apply lag, in order.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Switchover vs failover decision tree <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> This is a planning exercise. No standby exists in the lab, so no switchover or failover is performed. Never present this decision tree as a switchover or failover you carried out.</p>
-      <p><strong>Objective:</strong> Write a flowchart that decides switchover vs failover, with who approves each branch.</p>
-      <p><strong>Prerequisites:</strong> Data Guard concepts; protection modes (Maximum Availability vs Maximum Performance); the service's recovery point and recovery time objectives.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a primary + standby pair. The tree itself needs nothing but the concepts. <strong>Required permissions:</strong> None for the written tree. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> The scenario in the module header: a standby 2 hours behind, a maintenance window in 3 hours.</p>
-      <p><strong>Steps:</strong> 1. Define the decision points: planned maintenance → switchover; primary lost or unrecoverable → failover; data-loss tolerance (what the protection mode allows); who approves. 2. Draw the flowchart. 3. Add the rollback for a switchover (switch back) and note that a failover has no simple rollback — the old primary is reinstated as a standby afterwards. 4. Walk the tree against two scenarios: planned maintenance, and a primary host lost.</p>
-      <p><strong>Commands and execution environment:</strong> None — written deliverable. The DGMGRL commands that would execute each branch are in Commands to run above.</p>
-      <p><strong>Expected output:</strong> A flowchart with a reason for each branch and an approver named at each decision.</p>
-      <p><strong>Verification:</strong> The tree gives the right answer for both walk-through scenarios (planned maintenance → switchover; primary lost → failover).</p>
-      <p><strong>Common errors / troubleshooting:</strong> Choosing failover for planned work — unnecessary data-loss risk and a harder path back. Failing over without checking whether the standby has all the redo.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written deliverable. The rollback is part of the tree itself.</p>
-      <p><strong>Evidence to capture:</strong> The flowchart and the two scenario walk-throughs. <strong>Completion criteria:</strong> Tree finished with a reason for each branch and an approver named.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-decision.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-decision" data-lesson="m2-decision">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-decision checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-decision"> Switchover vs failover decision tree (planning exercise — no standby to switch over in the single-instance lab), written as a flowchart. When do you switchover, when do you failover, who approves it?</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: RAC node failure simulation and Clusterware troubleshooting <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> The single-instance lab has no cluster, no second node, and no Clusterware. Nothing here fails over for real. This is a written incident runbook based on the RAC architecture and the documented commands. Do not present it as a node failure you handled.</p>
-      <p><strong>Objective:</strong> Write a 10-step incident runbook for a RAC node failure: what users see, what the surviving node does, and what you check first — including Clusterware troubleshooting.</p>
-      <p><strong>Prerequisites:</strong> RAC architecture (interconnect, OCR and voting files, services); Clusterware concepts; the example output in Commands to run above.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a multi-node RAC cluster with Grid Infrastructure. <strong>Required permissions:</strong> On a real cluster: a database login for the <code>gv$</code> views and operating-system access for the Clusterware commands. <strong>Estimated duration:</strong> 90 minutes.</p>
-      <p><strong>Initial environment state:</strong> The scenario: one node of a two-node cluster has failed; the other node is up.</p>
-      <p><strong>Steps:</strong> 1. State what users see (sessions on the failed node are lost unless Transparent Application Failover is configured — say which applies). 2. State what the surviving node does (services relocate; the surviving instances keep serving). 3. Write the 10 checks in order: database alert log, Clusterware alert log, <code>crsctl check cluster</code>, <code>crsctl stat res -t</code>, <code>ocrcheck</code>, interconnect (<code>v$cluster_interconnects</code>), surviving instances (<code>gv$instance</code>), then the eviction reason in the logs. 4. Name the escalation point and the evidence you would hand over.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for <code>gv$instance</code> and <code>v$cluster_interconnects</code> (see Commands to run above); Linux shell on a cluster node for <code>crsctl check cluster</code>, <code>crsctl stat res -t</code> and <code>ocrcheck</code> — run only where Grid Infrastructure exists, not on this lab.</p>
-      <p><strong>Expected output:</strong> The example output above is from a 2-node RAC cluster; the single-instance lab shows one row. Clusterware commands report the cluster state, resource states, and OCR health.</p>
-      <p><strong>Verification:</strong> The runbook names the first check, the evidence each check gives, and the escalation point; read it aloud in 2 minutes.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Checking only the database alert log and missing the Clusterware logs — node eviction is a Clusterware event first. Assuming the surviving node takes over instantly for all sessions — sessions on the failed node are lost unless failover is configured for them.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written runbook.</p>
-      <p><strong>Evidence to capture:</strong> The 10-step runbook. <strong>Completion criteria:</strong> Runbook written, first check named, escalation named.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-rac-failure.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-rac-failure" data-lesson="m2-rac-failure">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-rac-failure checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-rac-failure"> RAC node failure simulation: what users see, what the surviving node does, what you check first — alert log, CRS log, interconnect. Write it as a 10-step incident runbook.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: ASM disk group design and analysis <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> The single-instance lab has no Grid Infrastructure and no ASM disk groups, so the <code>v$asm_diskgroup</code> query returns no rows here and no disk can be added or dropped. Design on paper; do not claim to have operated ASM.</p>
-      <p><strong>Objective:</strong> Design a disk group for a new database — redundancy, size, rebalance power — and explain the trade-off in one paragraph. Know the analysis queries you would run on a real ASM environment.</p>
-      <p><strong>Prerequisites:</strong> ASM concepts: disk groups, redundancy levels (normal / high / external), failure groups, rebalancing, disk discovery.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: Grid Infrastructure + ASM disk groups. <strong>Required permissions:</strong> On a real ASM environment: SYSASM / SYSDBA as applicable. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> A new database needs storage; no ASM exists in this lab.</p>
-      <p><strong>Steps:</strong> 1. Choose redundancy (normal / high / external) and justify it. 2. Size the group — data plus growth plus rebalance headroom — and state the usable size after mirroring. 3. Define failure groups so mirrored copies never sit on the same failure group. 4. Choose rebalance power and state its effect on the running database. 5. List the analysis queries: <code>SELECT group_number, name, type, total_mb, free_mb FROM v$asm_diskgroup;</code> (see Commands to run above) and <code>asmcmd lsdg</code> where ASM exists.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the <code>v$asm_diskgroup</code> query; ASM command line (<code>asmcmd</code>) where ASM exists — neither runs against ASM on this lab.</p>
-      <p><strong>Expected output:</strong> The example output above is from an ASM environment; on this lab the query returns no rows. The design states redundancy, usable size, and what happens when one disk fails.</p>
-      <p><strong>Verification:</strong> The design states the redundancy, the usable size after mirroring, and what happens when one disk fails.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Sizing on raw capacity and forgetting that mirroring reduces usable space (normal redundancy mirrors every extent). Ignoring failure groups — mirrored copies on the same failure group protect nothing when that group fails.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written design.</p>
-      <p><strong>Evidence to capture:</strong> The design and the one-paragraph trade-off. <strong>Completion criteria:</strong> Design finished with redundancy, size, rebalance power, and the trade-off explained.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-asm.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-asm" data-lesson="m2-asm">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-asm checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-asm"> ASM design (conceptual — the single-instance lab has no ASM or Grid Infrastructure): design a disk group for a new database — redundancy, size, rebalance power. Explain the trade-off in one paragraph.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Patching runbook <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> This is a planning exercise. The runbook is written, not executed: do not patch the only lab database as part of this exercise. A real patch needs a test database first and a known-good backup.</p>
-      <p><strong>Objective:</strong> Write a patching runbook: pre-checks, backup before patch, datapatch, post-checks, rollback plan.</p>
-      <p><strong>Prerequisites:</strong> Release update / release update revision concepts, datapatch, and the backup strategy from Module 1.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a test database to patch first, then the target, each with a known-good backup. <strong>Required permissions:</strong> On a real patch: SYSDBA and operating-system access on the database host. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> A database at a known release-update level, with a maintenance window agreed.</p>
-      <p><strong>Steps:</strong> 1. Pre-checks: current version, free space, invalid objects, application dependencies. 2. Take a known-good backup and prove it validates. 3. Apply the release update. 4. Run datapatch. 5. Post-checks: version, invalid objects, application smoke test. 6. Rollback: restore the pre-patch backup and re-run datapatch as needed — write the exact steps, not just "roll back".</p>
-      <p><strong>Commands and execution environment:</strong> None executed here — written deliverable. The backup commands are in Module 1; datapatch runs from the operating system as the Oracle software owner on a real patch.</p>
-      <p><strong>Expected output:</strong> A runbook that states the check proving the patch is applied and the check proving the application still works.</p>
-      <p><strong>Verification:</strong> Read the runbook against the module scenario — every step names who does it, what proves it worked, and what happens if it fails.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Patching without a backup; skipping datapatch (the database version and the dictionary fall out of sync); a rollback plan that was never tested.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written runbook. The rollback is part of the runbook itself.</p>
-      <p><strong>Evidence to capture:</strong> The finished runbook. <strong>Completion criteria:</strong> Runbook finished with pre-checks, backup step, datapatch, post-checks, and rollback steps.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-patching.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-patching" data-lesson="m2-patching">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-patching checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-patching"> Patching runbook (planning exercise): pre-checks, backup before patch, datapatch, post-checks, rollback plan.</label></p>
     </div>
 
 
-    <div class="lab-detail">
-      <h4>Lab: Data Guard Broker, standby redo logs, protection modes, Fast-Start Failover and observer <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> The single-instance lab has no standby database and no broker configuration, so no switchover, failover or observer action is performed here. This is a written design and walkthrough. Do not present it as a failover you carried out.</p>
-      <p><strong>Objective:</strong> Design the standby redo logs, compare the protection modes, and write the Fast-Start Failover and observer plan for a primary + standby pair.</p>
-      <p><strong>Prerequisites:</strong> The lag-diagnosis lab and the switchover vs failover decision tree above; the protection-mode concepts in the Broker section above.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a primary + physical standby pair with Data Guard Broker, plus a separate observer host. <strong>Required permissions:</strong> On a real pair: DGMGRL access and a database login for the <code>v$standby_log</code> query. <strong>Estimated duration:</strong> 90 minutes.</p>
-      <p><strong>Initial environment state:</strong> A primary with a known number of online redo log groups per thread, and a standby with no standby redo logs yet.</p>
-      <p><strong>Steps:</strong> 1. Count the primary's online redo log groups per thread and work out the standby redo log design (one more group per thread, same size). 2. Write the protection-mode comparison: Maximum Performance, Maximum Availability, Maximum Protection — data-loss risk and availability cost of each — and pick one with a reason. 3. Write the DGMGRL sequence that would enable the broker configuration, set the protection mode, enable Fast-Start Failover and start the observer (see the Broker section above). 4. Name the observer host and state why it must not be the primary or the standby host. 5. Write the failure table: primary lost with the observer up (automatic failover), primary lost with the observer down (manual decision), standby lagging (no failover until it catches up or the decision accepts the loss).</p>
-      <p><strong>Commands and execution environment:</strong> DGMGRL and SQL*Plus — see the Broker section above. On this lab, walk through them and record what each one would report.</p>
-      <p><strong>Expected output:</strong> A standby redo log design with group counts and sizes; a protection-mode comparison with a chosen mode and a reason; an observer plan naming the host; a failure table with the outcome for each case.</p>
-      <p><strong>Verification:</strong> The standby redo log count follows the one-more-per-thread rule; the protection-mode choice names its data-loss consequence; the failure table gives the right outcome when the observer is down.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Sizing standby redo logs equal to the primary's count — the standby runs out of a log to write to under load. Choosing Maximum Protection without understanding that the primary shuts down if it cannot write redo to a standby. Assuming the observer failing over the database on its own when the observer itself is down.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written design. The rollback for a real failover (reinstating the old primary as a standby) belongs in the decision tree above.</p>
-      <p><strong>Evidence to capture:</strong> The standby redo log design, the protection-mode comparison, the observer plan, the failure table. <strong>Completion criteria:</strong> All four written, with the observer host named and the observer-down case answered.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-broker-fsfo.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-broker-fsfo" data-lesson="m2-broker-fsfo">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-broker-fsfo checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-broker-fsfo"> Data Guard Broker walkthrough: standby redo log design, protection-mode comparison, Fast-Start Failover and observer plan (simulation).</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: RAC services, Clusterware, OCR/voting and ASM failure groups and rebalancing <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> The single-instance lab has no cluster, no Grid Infrastructure and no ASM, so no service is created, no disk is added and no rebalance runs here. This is a written design exercise. Do not present it as RAC or ASM work you performed.</p>
-      <p><strong>Objective:</strong> Design RAC services with placement and failover, the Clusterware checks for an eviction, and an ASM disk group with failure groups and a rebalance plan — plus the rolling-maintenance sequence.</p>
-      <p><strong>Prerequisites:</strong> The RAC node-failure runbook, the ASM design lab and the patching runbook above; the services, Clusterware and ASM sections above.</p>
-      <p><strong>Required infrastructure:</strong> To execute for real: a multi-node RAC cluster with Grid Infrastructure and ASM disk groups. <strong>Required permissions:</strong> On a real cluster: operating-system access for <code>crsctl</code> / <code>srvctl</code> / <code>asmcmd</code> and a database login for the ASM views. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> A two-node cluster design on paper, with a new database needing storage and a maintenance window agreed.</p>
-      <p><strong>Steps:</strong> 1. Define two services: name, preferred instances, available instances, and what happens to sessions on failure. 2. Write the Clusterware check list for a node eviction, in order, with the evidence each check gives (<code>crsctl check cluster</code>, <code>crsctl stat res -t</code>, <code>ocrcheck</code>, <code>crsctl query css votedisk</code>, then the database alert log). 3. Design the ASM disk group: redundancy, raw vs usable size, failure groups mapped to controllers, and what happens when one disk and when one controller fails. 4. Write the rebalance plan for adding a disk: the command, the power setting, when to run it, and how to watch it in <code>v$asm_operation</code>. 5. Write the rolling-maintenance sequence for patching both nodes without downtime: relocate services, patch node 1, datapatch, verify, repeat for node 2 — with the rollback at each step.</p>
-      <p><strong>Commands and execution environment:</strong> Linux shell on a cluster node for <code>crsctl</code> / <code>srvctl</code> / <code>asmcmd</code>; SQL*Plus for the ASM views — see the services, Clusterware and ASM sections above. None of these run on this lab.</p>
-      <p><strong>Expected output:</strong> A service design with placement and failover; an ordered Clusterware check list; an ASM design stating redundancy, usable size and failure behaviour; a rebalance plan; a rolling-maintenance sequence with verification and rollback per node.</p>
-      <p><strong>Verification:</strong> The service design states where the workload runs after a node failure; the ASM design survives a controller failure without data loss; the maintenance sequence names the check proving each node is good before the next is patched.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Mirrored copies in the same failure group — a controller failure takes both. Rebalancing at high power during peak hours — the rebalance steals I/O from users. Patching the second node before verifying the first — a bad patch then affects both nodes.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written design. The rollback steps are part of the maintenance sequence itself.</p>
-      <p><strong>Evidence to capture:</strong> The service design, the Clusterware check list, the ASM design, the rebalance plan, the rolling-maintenance sequence. <strong>Completion criteria:</strong> All five written, with failure behaviour and per-node verification stated.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-services-asm.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-services-asm" data-lesson="m2-services-asm">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-services-asm checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-services-asm"> RAC services and Clusterware design + ASM failure-group and rebalance plan, with the rolling-maintenance sequence (simulation).</label></p>
     </div>
 
     <h3>Capstone project — HA Failover Plan</h3>
     <p>Deliverable: a written HA Failover Plan, with a lag diagnosis runbook and a patching runbook.</p>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m2-cap-tree"> Capstone: switchover vs failover decision tree finished, with the reason for each branch.</label></li>
-      <li><label><input type="checkbox" data-task="m2-cap-lag"> Capstone: lag diagnosis runbook finished — first check, second check, fix, and the verification steps that would prove lag is back to 0 seconds.</label></li>
-      <li><label><input type="checkbox" data-task="m2-cap-patch"> Capstone: patching runbook finished, with rollback steps.</label></li>
-      <li><label><input type="checkbox" data-task="m2-cap-stories"> Capstone: two written stories — one Data Guard / failover incident, one RAC / patching incident, each with downtime (or no downtime) and numbers.</label></li>
-    </ul>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-cap-tree.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-cap-tree" data-lesson="m2-cap-tree">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-cap-tree checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-cap-tree"> Capstone: switchover vs failover decision tree finished, with the reason for each branch.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-cap-lag.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-cap-lag" data-lesson="m2-cap-lag">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-cap-lag checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-cap-lag"> Capstone: lag diagnosis runbook finished — first check, second check, fix, and the verification steps that would prove lag is back to 0 seconds.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-cap-patch.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-cap-patch" data-lesson="m2-cap-patch">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-cap-patch checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-cap-patch"> Capstone: patching runbook finished, with rollback steps.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 2 lesson for m2-cap-stories.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m2-cap-stories" data-lesson="m2-cap-stories">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m2-cap-stories checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m2-cap-stories"> Capstone: two written stories — one Data Guard / failover incident, one RAC / patching incident, each with downtime (or no downtime) and numbers.</label></p>
+    </div>
     <p><strong>Acceptance criteria:</strong> The plan states the first check, the decision rule for switchover vs failover, and the rollback for each step. A reader can follow it at 2am without asking for help.</p>
 
     <h3>Interview questions this module answers</h3>
@@ -1108,7 +1189,7 @@ SQL&gt; ALTER DISKGROUP DATA ADD FAILGROUP fg1 DISK '/dev/disk1' REBALANCE POWER
     </ol>
 
     <h3>Cost — read before you create anything</h3>
-    <p class="note"><strong>RDS for Oracle is not in the AWS Free Tier.</strong> Every lab in this module that creates an RDS instance starts billing the moment the instance is created, and billing stops only when the instance is deleted — stopping it pauses the compute charge but storage keeps billing. Check the price before you create anything, and delete the instance (and any manual snapshots you no longer need) when the lab is done.</p>
+    <p class="note"><strong>RDS for Oracle is not in the AWS Free Tier.</strong> Every lab in this module that creates an RDS instance starts billing the moment the instance is created, and billing stops only when the instance is deleted — stopping it pauses the compute charge but storage keeps billing. A stopped instance automatically restarts after 7 days, so stopping is a pause, not a way to stop the bill — only deleting the instance stops all charges. Check the price before you create anything, and delete the instance (and any manual snapshots you no longer need) when the lab is done.</p>
     <p>What you will be billed for, per cloud lab:</p>
     <ul>
       <li><strong>Compute</strong> — DB instance hours, from launch until you stop or delete the instance. Applies to the create lab, the snapshot/restore lab (the restored instance is a second billable instance), the migration lab, and the Multi-AZ lab.</li>
@@ -1272,7 +1353,7 @@ COUNT(*)
     <p><strong>Learning objectives.</strong> By the end of this topic you can: name the CloudWatch metrics that matter for an RDS Oracle instance; explain what CloudWatch Database Insights adds on top of CloudWatch metrics — database load by wait event and dimension, Top SQL, wait events — and how its Standard and Advanced modes differ; set alarms for storage, CPU and replica lag; say what you check first when an alarm fires.</p>
     <p><strong>Prerequisites.</strong> The RDS provisioning lab above; the Multi-AZ lab's Database Insights step.</p>
     <p><strong>Why it matters in production.</strong> A database that runs out of storage stops writing. CloudWatch is what tells you days in advance — if the alarm exists. Monitoring set up after the outage is not monitoring.</p>
-    <p>CloudWatch collects metrics from the instance: CPUUtilization, FreeStorageSpace, DatabaseConnections, ReadLatency and WriteLatency, and ReplicaLag on a read replica. The metrics to alarm on first are the ones that end the database: FreeStorageSpace falling (storage exhaustion stops the database), CPUUtilization sustained high (the instance is undersized or a query is misbehaving), and ReplicaLag growing (the replica is falling behind). Alarms send notifications — usually through SNS to email — and are set with a threshold, an evaluation period and an action; an alarm that pages nobody is decoration. CloudWatch Database Insights is the current console experience for database monitoring, and it supports RDS for Oracle: it shows database load by wait event and dimension, and the top SQL contributing to it — which is what you need when CloudWatch says CPU is high but not why. It replaced Performance Insights, which reached end of life on July 31, 2026. Database Insights has two modes: Standard is the default, with detailed metrics free up to 7 days and paid retention of 1–24 months; Advanced includes 1–24 months retention at no additional cost, plus operating-system process detail (via Enhanced Monitoring), fleet-wide views, per-query statistics, slow SQL, and SQL execution-plan analysis — the plan analysis is available for RDS for Oracle. The older Performance Insights counter metrics can still be imported into CloudWatch, and the Performance Insights APIs remain for that — but the console to learn is Database Insights. The working order is: CloudWatch tells you something is wrong and how bad it is; Database Insights tells you which query or wait is causing it; the execution plan (Module 4) tells you why. Alarms and detailed monitoring are billable at CloudWatch rates — check the current <a href="https://aws.amazon.com/cloudwatch/pricing/">CloudWatch pricing page</a> before creating anything, and delete alarms you no longer need when the lab is done.</p>
+    <p>CloudWatch collects metrics from the instance: CPUUtilization, FreeStorageSpace, DatabaseConnections, ReadLatency and WriteLatency, and ReplicaLag on a read replica. The metrics to alarm on first are the ones that end the database: FreeStorageSpace falling (storage exhaustion stops the database), CPUUtilization sustained high (the instance is undersized or a query is misbehaving), and ReplicaLag growing (the replica is falling behind). Alarms send notifications — usually through SNS to email — and are set with a threshold, an evaluation period and an action; an alarm that pages nobody is decoration. CloudWatch Database Insights is the current console experience for database monitoring, and it supports RDS for Oracle: it shows database load by wait event and dimension, and the top SQL contributing to it — which is what you need when CloudWatch says CPU is high but not why. It replaced Performance Insights, which reached end of life on July 31, 2026. Database Insights has two modes: Standard is the default, with detailed metrics free up to 7 days and paid retention of 1–24 months; Advanced includes 1–24 months retention, charged at $0.0125 per vCPU-hour — check the current CloudWatch pricing page before enabling it — plus operating-system process detail (via Enhanced Monitoring), fleet-wide views, per-query statistics, slow SQL, and SQL execution-plan analysis — the plan analysis is available for RDS for Oracle. The older Performance Insights counter metrics can still be imported into CloudWatch, and the Performance Insights APIs remain for that — but the console to learn is Database Insights. The working order is: CloudWatch tells you something is wrong and how bad it is; Database Insights tells you which query or wait is causing it; the execution plan (Module 4) tells you why. Alarms and detailed monitoring are billable at CloudWatch rates — check the current <a href="https://aws.amazon.com/cloudwatch/pricing/">CloudWatch pricing page</a> before creating anything, and delete alarms you no longer need when the lab is done.</p>
     <p>Run in the AWS CLI to list what exists:</p>
 <figure class="code-block" data-env="AWS CLI">
 <figcaption class="code-head"><span class="code-label">AWS CLI · AWS CLI</span><button type="button" class="copy-btn" aria-label="Copy AWS CLI · AWS CLI commands to clipboard">Copy</button></figcaption>
@@ -1345,142 +1426,181 @@ SQL&gt; SELECT owner, trigger_name, status FROM dba_triggers WHERE status = 'DIS
       <li>The rehearsal took 40 minutes for export, 20 for transfer, 60 for import and 30 for validation. What downtime window do you promise, and why not 150 minutes exactly?</li>
     </ol></div>
     <div class="interview-prep"><p><strong>Interview questions.</strong> How do you prove a migration worked — beyond row counts? The cutover smoke test fails. What is your rollback, and how do you prove it worked?</p></div>
-    <h3>Lab exercises</h3>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m3-rds-create"> Create a small RDS Oracle instance (paid — RDS for Oracle is not in the AWS Free Tier, so check the price first and delete it when the lab is done). Record instance class, storage, Multi-AZ on or off, parameter group changes, and why each choice was made. <span class="lab-class lab-class-b">Class B — Needs AWS (paid)</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-snapshot"> Snapshot and restore to a new instance. Time it. Record what changes — endpoint, parameter group, status. <span class="lab-class lab-class-b">Class B — Needs AWS (paid)</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-migrate"> Migrate a schema from your 19c PDB (oracle19c-pdb-lab) to RDS with Data Pump. List what failed, and what had to change — privileges, directory objects, unsupported features. <span class="lab-class lab-class-b">Class B — Needs AWS (paid)</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-multiaz"> Multi-AZ failover on the RDS test instance (reboot with failover), plus CloudWatch Database Insights: find a slow query in RDS and explain it. <span class="lab-class lab-class-b">Class B — Needs AWS (paid)</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-compare"> Comparison table finished: on-premises vs RDS vs OCI Autonomous — cost, control, availability, limits. <span class="lab-class lab-class-c">Class C — Conceptual analysis</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-network-cloudwatch"> AWS networking, IAM and CloudWatch: verify the RDS instance sits in private subnets behind its security group, check the IAM role, and set CloudWatch alarms for storage, CPU and replica lag. <span class="lab-class lab-class-b">Class B — Needs AWS (paid)</span></label></li>
-      <li><label><input type="checkbox" data-task="m3-oci-migration"> OCI comparison + migration validation beyond row counts: OCI Base vs Autonomous walkthrough, full validation checklist, cutover plan with downtime estimate, rollback plan. <span class="lab-class lab-class-c">Class C — Conceptual analysis</span></label></li>
-    </ul>
+
 
     <h3>Lab details — classification, safety and cleanup</h3>
     <p>Module 3 labs run on AWS, not on the single-instance lab, so every one of them is billable. Read the cost section above before you create anything, and delete each instance (and any snapshots you no longer need) when the lab is done. Cleanup is part of every lab here — an instance left running keeps billing.</p>
 
-    <div class="lab-detail">
-      <h4>Lab: AWS RDS for Oracle provisioning <span class="lab-class lab-class-b">Class B — Requires additional infrastructure</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning — billable.</strong> This lab needs an AWS account and a paid RDS for Oracle instance. RDS for Oracle is not in the AWS Free Tier. Billing starts at creation and stops only when the instance is deleted — stopping it pauses the compute charge but storage keeps billing. Check the price first (see the pricing link in the cost section above) and use the smallest instance that fits the lab.</p>
-      <p><strong>Objective:</strong> Create a small RDS Oracle instance and record every choice and why it was made.</p>
-      <p><strong>Prerequisites:</strong> An AWS account with permission to create RDS instances; the cost section above read; a decision on License Included vs BYOL (License Included is available for Standard Edition Two only; Enterprise Edition on RDS is BYOL only — see the cost section above).</p>
-      <p><strong>Required infrastructure:</strong> AWS account; paid RDS for Oracle instance. <strong>Required permissions:</strong> AWS IAM permission to create RDS instances; after creation, the RDS master user. <strong>Estimated duration:</strong> 60 minutes plus instance creation time.</p>
-      <p><strong>Initial environment state:</strong> No RDS instance exists yet; you have a VPC / subnet group and security group the instance can use (the console offers defaults — record which ones you accept).</p>
-      <p><strong>Steps:</strong> 1. In the AWS console, choose the Oracle engine and version, instance class, storage (and whether autoscaling is on), Multi-AZ on or off, parameter group, option group, subnet group, and security group. 2. Set the master username and password — store the password in a password manager, never in notes or screenshots. 3. Create the instance and wait for status "available". 4. Verify with the AWS CLI describe commands in Commands to run above.</p>
-      <p><strong>Commands and execution environment:</strong> AWS console for creation; AWS CLI for verification (<code>aws rds describe-db-instances</code> — see Commands to run above).</p>
-      <p><strong>Expected output:</strong> The describe output shows the instance (example: <code>labdb-rds</code>, <code>db.t3.medium</code>, <code>oracle-se2</code>, status <code>available</code>) with the Multi-AZ setting you chose.</p>
-      <p><strong>Verification:</strong> Instance status is "available"; connect from SQL Developer as the master user and run a test query that returns a row.</p>
-      <p><strong>Common errors / troubleshooting:</strong> The connection is blocked — check the security group inbound rules for your address or the lab host. A parameter group change has no effect — some parameters need a reboot to take effect, and some need a custom parameter group rather than the default.</p>
-      <p><strong>Cleanup and rollback:</strong> Delete the instance when the lab is done, and any manual snapshots you no longer need. Stopping the instance pauses compute only — deleting is the only way to stop all charges. There is no rollback to the on-premises lab; the source PDB is unchanged.</p>
-      <p><strong>Evidence to capture:</strong> Instance class, storage, Multi-AZ on or off, parameter group changes, and the reason for each choice; a console screenshot without any password. <strong>Completion criteria:</strong> Instance available, connection tested, choices recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-rds-create.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-rds-create" data-lesson="m3-rds-create">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-rds-create checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-rds-create"> Create a small RDS Oracle instance (paid — RDS for Oracle is not in the AWS Free Tier, so check the price first and delete it when the lab is done). Record instance class, storage, Multi-AZ on or off, parameter group changes, and why each choice was made.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Snapshots and restore <span class="lab-class lab-class-b">Class B — Requires additional infrastructure</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning — billable.</strong> This lab needs the paid RDS instance from the provisioning lab. The restored instance is a second billable instance. Delete both when the lab is done.</p>
-      <p><strong>Objective:</strong> Take a manual snapshot and restore it to a new instance; time it; record what changes.</p>
-      <p><strong>Prerequisites:</strong> A running RDS instance (provisioning lab done); a snapshot identifier you choose.</p>
-      <p><strong>Required infrastructure:</strong> AWS account; paid RDS for Oracle instance. <strong>Required permissions:</strong> AWS IAM permission to create snapshots and restore instances; the RDS master user on the restored instance. <strong>Estimated duration:</strong> 45 minutes plus restore time.</p>
-      <p><strong>Initial environment state:</strong> Source instance status "available" with data in it.</p>
-      <p><strong>Steps:</strong> 1. Create a manual snapshot in the console, or with <code>aws rds create-db-snapshot --db-instance-identifier labdb-rds --db-snapshot-identifier labdb-rds-snap-01</code> (see Commands to run above). 2. Wait for the snapshot status "available". 3. Restore it to a new instance identifier with <code>aws rds restore-db-instance-from-db-snapshot --db-instance-identifier labdb-rds-restored --db-snapshot-identifier labdb-rds-snap-01</code> 4. Wait for the new instance to become available.</p>
-      <p><strong>Commands and execution environment:</strong> AWS console, or AWS CLI — see Commands to run above.</p>
-      <p><strong>Expected output:</strong> Snapshot status moves from "creating" to "available"; the restore reports a new instance identifier with status "creating", then "available".</p>
-      <p><strong>Verification:</strong> The new instance status is "available"; its endpoint differs from the original; connect and check the data matches the source.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Restoring to the same identifier — a restore creates a new instance and cannot overwrite the original; use a new identifier. Expecting the endpoint to stay the same — the restored instance gets a new endpoint.</p>
-      <p><strong>Cleanup and rollback:</strong> Delete the restored instance and the snapshot when done; then delete the original instance if no further lab needs it. Restoring is a copy, not a move — the source instance is unchanged, so there is nothing to roll back on the source.</p>
-      <p><strong>Evidence to capture:</strong> Timings, endpoint before and after, parameter group and status changes. <strong>Completion criteria:</strong> Restore done, endpoint change recorded, timings recorded.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-snapshot.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-snapshot" data-lesson="m3-snapshot">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-snapshot checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-snapshot"> Snapshot and restore to a new instance. Time it. Record what changes — endpoint, parameter group, status.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Data Pump migration to RDS <span class="lab-class lab-class-b">Class B — Requires additional infrastructure</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning — billable.</strong> This lab needs the 19c lab as the source and a paid RDS instance as the target, plus S3 for the dump file. Compute, storage, snapshots, and data transfer are billable (see the cost section above). Delete the RDS instance and the S3 dump file when the lab is done.</p>
-      <p><strong>Objective:</strong> Migrate a schema from the 19c PDB to RDS with Data Pump and list what failed and what had to change.</p>
-      <p><strong>Prerequisites:</strong> Source schema identified in the 19c PDB; RDS instance available; an S3 bucket for the dump file; you know what RDS does not support (no SYSDBA, no direct operating-system access, no local directory objects).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance 19c lab (source) + paid RDS for Oracle instance (target) + S3. <strong>Required permissions:</strong> A schema user with Data Pump privileges on the source; the RDS master user on the target; AWS permission to use S3 and the <code>rdsadmin</code> S3 tasks. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Source schema present in the PDB; target RDS instance available and empty of that schema.</p>
-      <p><strong>Steps:</strong> 1. Export from the PDB with <code>expdp</code> (see Commands to run above). 2. Upload the dump file to S3. 3. Download it to the RDS <code>DATA_PUMP_DIR</code> with <code>rdsadmin.rdsadmin_s3_tasks.download_from_s3</code>. 4. Import against the RDS endpoint as the master user with <code>impdp</code>. 5. Validate — row counts plus object counts (the capstone extends this to constraints, indexes, sequences, grants, procedures, triggers, database links, and invalid objects).</p>
-      <p><strong>Commands and execution environment:</strong> Linux shell for <code>expdp</code> / <code>impdp</code>; SQL*Plus on RDS for the S3 download task and the validation queries — see Commands to run above.</p>
-      <p><strong>Expected output:</strong> Export and import jobs report "completed"; row counts on source and target match (see the expected output above).</p>
-      <p><strong>Verification:</strong> Row counts match source and target — and check invalid objects and object counts too, not row counts alone.</p>
-      <p><strong>Common errors / troubleshooting:</strong> A local directory object on RDS — Data Pump cannot use a local directory on RDS; use <code>DATA_PUMP_DIR</code> via the S3 task. Privileges that do not exist on RDS — the master user is not SYSDBA, so objects needing SYSDBA privileges fail and must be changed. Objects using unsupported features — note each one and what replaced it.</p>
-      <p><strong>Cleanup and rollback:</strong> Delete the RDS instance and the S3 dump file when done. The migration is a copy, not a move — the source PDB is unchanged, and the rollback for a failed cutover is to keep running on the source (the capstone rollback plan covers this).</p>
-      <p><strong>Evidence to capture:</strong> What failed, what changed (privileges, directory objects, unsupported features), row counts. <strong>Completion criteria:</strong> Schema migrated, row counts match, failures documented.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-migrate.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-migrate" data-lesson="m3-migrate">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-migrate checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-migrate"> Migrate a schema from your 19c PDB (oracle19c-pdb-lab) to RDS with Data Pump. List what failed, and what had to change — privileges, directory objects, unsupported features.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Multi-AZ failover and CloudWatch Database Insights <span class="lab-class lab-class-b">Class B — Requires additional infrastructure</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning — billable.</strong> This lab needs a paid RDS instance with Multi-AZ on. The failover here is an RDS-managed action (reboot with failover) on a disposable test instance — it is not a Data Guard switchover and not a RAC node failure, and it must not be described as either.</p>
-      <p><strong>Objective:</strong> Trigger an RDS Multi-AZ failover on the test instance, observe what changes, and find a slow query with CloudWatch Database Insights and explain it.</p>
-      <p><strong>Prerequisites:</strong> RDS instance with Multi-AZ on; a slow query to find in Database Insights (run a heavy query first if the instance is idle).</p>
-      <p><strong>Required infrastructure:</strong> Paid RDS for Oracle instance with Multi-AZ. <strong>Required permissions:</strong> AWS console / IAM permission to reboot the instance with failover; Database Insights access. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> Instance available with Multi-AZ on; note the current endpoint and availability zone.</p>
-      <p><strong>Steps:</strong> 1. Note the current endpoint and availability zone. 2. In the console, reboot with failover. 3. Note the new primary availability zone and the interruption you observed. 4. Open CloudWatch Database Insights, find a slow query, and explain its plan.</p>
-      <p><strong>Commands and execution environment:</strong> AWS console for the failover and Database Insights; SQL*Plus / SQL Developer for the slow-query plan.</p>
-      <p><strong>Expected output:</strong> The failover completes; the endpoint stays the same (RDS keeps the same DNS endpoint — the underlying host changes); Database Insights shows the slow query with its load (database load by wait event, and the Top SQL behind it).</p>
-      <p><strong>Verification:</strong> The instance is available on the standby availability zone; a connection to the same endpoint works; the slow query is explained with its plan.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Expecting the endpoint to change — it does not on an RDS Multi-AZ failover. Expecting zero downtime — there is a short interruption while the failover completes; note how long it actually was.</p>
-      <p><strong>Cleanup and rollback:</strong> Delete the test instance when done. There is nothing to roll back — the instance is back to a healthy Multi-AZ state after the failover.</p>
-      <p><strong>Evidence to capture:</strong> Availability zone before and after, the interruption observed, the slow query and its explanation. <strong>Completion criteria:</strong> Failover done on the test instance, zone change recorded, slow query explained.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-multiaz.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-multiaz" data-lesson="m3-multiaz">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-multiaz checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-multiaz"> Multi-AZ failover on the RDS test instance (reboot with failover), plus CloudWatch Database Insights: find a slow query in RDS and explain it.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Comparison table — on-premises vs RDS vs OCI Autonomous <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> This is a conceptual analysis. No extra infrastructure is needed; the table is written from the RDS lab experience and the OCI documentation. It is an analysis, not a hands-on comparison of three live platforms.</p>
-      <p><strong>Objective:</strong> Complete a comparison table — on-premises vs RDS vs OCI Autonomous — covering cost, control, availability, and limits.</p>
-      <p><strong>Prerequisites:</strong> The RDS labs done; the OCI Base Database Service and Autonomous Database documentation read (see Official references below).</p>
-      <p><strong>Required infrastructure:</strong> None beyond the labs already done. <strong>Required permissions:</strong> None. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> You have run RDS labs and read the OCI documentation.</p>
-      <p><strong>Steps:</strong> 1. One row per platform. 2. One column per dimension: cost, control, availability, limits. 3. Every cell states a trade-off, not a slogan — what you gain and what you give up. 4. Check the cost cells against the pricing link, not from memory: no prices are quoted in the table.</p>
-      <p><strong>Commands and execution environment:</strong> None — written deliverable.</p>
-      <p><strong>Expected output:</strong> A finished table where every cell names a cost, control, availability, or limits trade-off.</p>
-      <p><strong>Verification:</strong> Each claim in the table can be traced to the RDS lab, the 19c lab, or a linked reference.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Listing features without the trade-off; quoting a price from memory instead of linking the pricing page.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written deliverable.</p>
-      <p><strong>Evidence to capture:</strong> The finished table. <strong>Completion criteria:</strong> Table finished, every cell carries a trade-off.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-compare.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-compare" data-lesson="m3-compare">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-compare checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-compare"> Comparison table finished: on-premises vs RDS vs OCI Autonomous — cost, control, availability, limits.</label></p>
     </div>
 
 
-    <div class="lab-detail">
-      <h4>Lab: AWS networking, IAM and CloudWatch <span class="lab-class lab-class-b">Class B — Requires additional infrastructure</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning — billable.</strong> This lab needs the paid RDS instance from the provisioning lab. CloudWatch alarms and detailed monitoring are billable at CloudWatch rates — delete alarms you no longer need when the lab is done, and delete the instance when done.</p>
-      <p><strong>Objective:</strong> Verify the RDS instance sits in private subnets behind its security group, check the IAM role and permissions, and set CloudWatch alarms for storage, CPU and replica lag.</p>
-      <p><strong>Prerequisites:</strong> RDS provisioning lab done; the AWS networking and IAM topic and the monitoring topic above read.</p>
-      <p><strong>Required infrastructure:</strong> AWS account; paid RDS for Oracle instance. <strong>Required permissions:</strong> AWS console / IAM permission to view VPC, security groups and IAM roles and to create CloudWatch alarms. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> RDS instance available; note its DB subnet group, public-access setting, security group and endpoint.</p>
-      <p><strong>Steps:</strong> 1. In the console, record the instance's DB subnet group and whether public access is on or off — it should be off for a production-style setup. 2. Open the security group and list its inbound rules: who can reach port 1521, and from where. 3. Check the IAM role used for the S3 task in the Data Pump lab: what it can do, and whether it can do more than it needs. 4. Create three CloudWatch alarms: FreeStorageSpace below a threshold you choose, CPUUtilization sustained high, and ReplicaLag where a replica exists — each with a notification action. 5. List the alarms with the AWS CLI commands in the monitoring topic above.</p>
-      <p><strong>Commands and execution environment:</strong> AWS console for the network, security-group, IAM and alarm checks; AWS CLI for listing alarms (<code>aws cloudwatch describe-alarms</code> — see the monitoring topic above).</p>
-      <p><strong>Expected output:</strong> The subnet group, public-access setting and security-group rules recorded; the IAM role's permissions listed; three alarms listed with their thresholds and notification actions.</p>
-      <p><strong>Verification:</strong> The security group allows port 1521 only from the intended source; the alarms exist and each names a notification; a connection test from an unauthorised source fails (or is recorded as not permitted to test).</p>
-      <p><strong>Common errors / troubleshooting:</strong> Expecting the security group to block an address it allows — security groups are stateful and allow return traffic automatically. An alarm with no notification action — it fires and nobody knows; attach the action before calling the lab done. Checking the endpoint instead of the security group when a connection fails — the endpoint is the address, the security group is the gate.</p>
-      <p><strong>Cleanup and rollback:</strong> Delete the three alarms when the lab is done; delete the test instance when no further lab needs it. There is nothing to roll back on the network side — the checks are read-only except for the alarms, which are deleted.</p>
-      <p><strong>Evidence to capture:</strong> The subnet group and public-access setting, the security-group rules, the IAM role permissions, the three alarms with thresholds. <strong>Completion criteria:</strong> Network and IAM checks recorded; three alarms created and listed.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-network-cloudwatch.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-network-cloudwatch" data-lesson="m3-network-cloudwatch">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-network-cloudwatch checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-network-cloudwatch"> AWS networking, IAM and CloudWatch: verify the RDS instance sits in private subnets behind its security group, check the IAM role, and set CloudWatch alarms for storage, CPU and replica lag.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: OCI comparison and migration validation beyond row counts, with cutover and rollback plan <span class="lab-class lab-class-c">Class C — Simulation</span></h4>
-      <p class="warning safety-warning"><strong>⚠ Infrastructure warning.</strong> This is a written analysis and planning exercise. No OCI account is assumed and no OCI resource is created; the OCI part is a walkthrough from the documentation. The validation checklist is run against the RDS migration from the Data Pump lab where that lab was done; where it was not, the checklist is written against the lab schema and marked as not executed. Do not present the walkthrough as hands-on OCI experience.</p>
-      <p><strong>Objective:</strong> Extend the comparison table with an OCI row, run the full migration-validation checklist against source and target, and write the cutover plan (with a downtime estimate from rehearsal timings) and the rollback plan.</p>
-      <p><strong>Prerequisites:</strong> The Data Pump migration lab done (or the lab schema available); the assessment, validation and OCI topics above read; the comparison-table lab above done.</p>
-      <p><strong>Required infrastructure:</strong> None beyond the labs already done. <strong>Required permissions:</strong> None for the written plan; a database login for the validation queries where the migration was executed. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Source schema in the 19c PDB; target schema on RDS where the migration lab was done; rehearsal timings recorded where available.</p>
-      <p><strong>Steps:</strong> 1. OCI walkthrough: from the documentation, write the provisioning steps for one Base Database Service system and one Autonomous Database, the connection method for each, and the backup behaviour — then add the OCI row to the comparison table with a trade-off per cell. 2. Run the dependency-discovery queries (object inventory, database links, directories) on source and target. 3. Run the validation checklist: object counts by type, invalid objects, constraints, indexes, sequences and last numbers, grants, procedures, triggers and their status, database links — and record every difference, not just row counts. 4. Run the application-connectivity check and the business-critical queries with before-and-after timings. 5. Write the cutover plan: steps, order, owner per step, and a downtime estimate built from the rehearsal timings plus a buffer. 6. Write the rollback plan: trigger, steps, and the proof that the rollback worked. 7. Write the post-migration validation: statistics gathering, invalid-object recompile, and the 24-hour watch with the CloudWatch alarms.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the discovery and validation queries — see the assessment and validation topics above. OCI console steps are a documented walkthrough, not executed.</p>
-      <p><strong>Expected output:</strong> A comparison table with an OCI row; a validation checklist with a pass or fail per item and every difference listed; a cutover plan with a downtime range; a rollback plan with a trigger and a proof step.</p>
-      <p><strong>Verification:</strong> Every checklist item has a result; any difference between source and target is listed with its fix or its accepted reason; the cutover plan's downtime estimate traces to rehearsal timings.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Validating row counts only — the checklist exists to catch the rest; a check with no recorded result is not a check. Promising the rehearsal total as the downtime window — the slowest step is the one that overruns, so the window is a range with a buffer. A rollback plan with no proof step — "point the app back" is not proven until the app works on the source.</p>
-      <p><strong>Cleanup and rollback:</strong> None — written deliverable. The rollback plan is part of the deliverable itself. Delete any OCI trial resources if any were created (none are expected in this walkthrough).</p>
-      <p><strong>Evidence to capture:</strong> The extended comparison table, the validation checklist with results, the cutover plan, the rollback plan, the post-migration watch list. <strong>Completion criteria:</strong> Checklist complete with every difference recorded; cutover and rollback plans written with owners, timings and proof steps.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-oci-migration.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-oci-migration" data-lesson="m3-oci-migration">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-oci-migration checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-oci-migration"> OCI comparison + migration validation beyond row counts: OCI Base vs Autonomous walkthrough, full validation checklist, cutover plan with downtime estimate, rollback plan.</label></p>
     </div>
 
     <h3>Capstone project — Cloud Migration Runbook</h3>
     <p>Deliverable: a written Cloud Migration Runbook, with screenshots and timings.</p>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m3-cap-assess"> Capstone: assessment checklist finished — schema, size, privileges, unsupported features, downtime window.</label></li>
-      <li><label><input type="checkbox" data-task="m3-cap-migrate"> Capstone: schema migrated from oracle19c-pdb-lab to RDS, with row counts proving source and target match.</label></li>
-      <li><label><input type="checkbox" data-task="m3-cap-cutover"> Capstone: cutover plan written — steps, order, who does what, test queries after cutover.</label></li>
-      <li><label><input type="checkbox" data-task="m3-cap-rollback"> Capstone: rollback plan written — trigger, steps, how to prove the rollback worked.</label></li>
-      <li><label><input type="checkbox" data-task="m3-cap-lessons"> Capstone: lessons learned written — what broke, what changed, what you would do differently next time.</label></li>
-    </ul>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-cap-assess.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-cap-assess" data-lesson="m3-cap-assess">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-cap-assess checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-cap-assess"> Capstone: assessment checklist finished — schema, size, privileges, unsupported features, downtime window.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-cap-migrate.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-cap-migrate" data-lesson="m3-cap-migrate">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-cap-migrate checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-cap-migrate"> Capstone: schema migrated from oracle19c-pdb-lab to RDS, with row counts proving source and target match.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-cap-cutover.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-cap-cutover" data-lesson="m3-cap-cutover">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-cap-cutover checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-cap-cutover"> Capstone: cutover plan written — steps, order, who does what, test queries after cutover.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-cap-rollback.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-cap-rollback" data-lesson="m3-cap-rollback">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-cap-rollback checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-cap-rollback"> Capstone: rollback plan written — trigger, steps, how to prove the rollback worked.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 3 lesson for m3-cap-lessons.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m3-cap-lessons" data-lesson="m3-cap-lessons">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m3-cap-lessons checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m3-cap-lessons"> Capstone: lessons learned written — what broke, what changed, what you would do differently next time.</label></p>
+    </div>
     <p><strong>Acceptance criteria:</strong> The runbook proves the migration with row counts and timings, lists the cutover and rollback steps in order, and a reader can follow it without asking for help. The migration is proven with the full validation checklist — schema objects, constraints, indexes, sequences, grants, stored procedures, triggers, database links, invalid objects, application connectivity and business-critical queries — not row counts alone.</p>
 
     <h3>Interview questions this module answers</h3>
@@ -1764,136 +1884,167 @@ log "health check finished: exit $?"</code></pre>
       <li>Two ways to schedule a nightly tablespace check: cron and DBMS_SCHEDULER. When would you pick each?</li>
     </ol></div>
     <div class="interview-prep"><p><strong>Interview questions.</strong> What makes a DBA script safe to run twice? How do you keep secrets out of scripts and version control? What have you automated, and what did it save?</p></div>
-    <h3>Lab exercises</h3>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m4-awr"> AWR report generated on oracle19c-pdb-lab. Top 3 wait events picked, each explained in plain words, with what you would do about it. (Licensing: AWR is a Diagnostics Pack feature — see the licensing note above before running it on any database other than your own lab.)</label></li>
-      <li><label><input type="checkbox" data-task="m4-slow-query"> Slow query created on purpose, plan captured, index added or changed, re-run, before and after recorded.</label></li>
-      <li><label><input type="checkbox" data-task="m4-security"> Security audit: audit one user, list privileges, revoke excess, document the change. Write the least-privilege story.</label></li>
-      <li><label><input type="checkbox" data-task="m4-plsql"> PL/SQL reading practice: read one procedure and one trigger, write what each does in plain words, and what could break it.</label></li>
-      <li><label><input type="checkbox" data-task="m4-automation"> Automation: two scripts written — daily health check (tablespace, backup status, Data Guard lag) and backup status report.</label></li>
-      <li><label><input type="checkbox" data-task="m4-plan-stats"> Evidence-based performance diagnosis: plan with estimated vs actual rows, statistics check, wait-event and blocking analysis, TEMP/UNDO and tablespace checks, TKPROF of a traced query, before/after baseline. <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></label></li>
-      <li><label><input type="checkbox" data-task="m4-sec-auto"> Security and automation depth: unified audit policy check, TDE prerequisite checklist, credential-handling review, and one idempotent script with logging, error handling and a scheduled run. <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></label></li>
-    </ul>
+
 
     <h3>Lab details — classification, safety and cleanup</h3>
     <p>Module 4 labs run on the single-instance lab (Class A). Two of them change state — the slow-query lab creates a test table and an index, and the security lab revokes privileges — so each states its cleanup and rollback. The AWR lab carries the Diagnostics Pack licensing note from the module above: check entitlements before running these tools on any database other than your own lab.</p>
 
-    <div class="lab-detail">
-      <h4>Lab: AWR report and wait-event diagnosis <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Generate an AWR report, pick the top 3 wait events, explain each in plain words, and say what you would do about it.</p>
-      <p><strong>Prerequisites:</strong> Lab database with at least two AWR snapshots; Diagnostics Pack licensing checked (see the licensing note in this module — AWR, ADDM, and ASH are Diagnostics Pack features; run them on your own lab only unless you have verified entitlements).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A user that can run <code>awrrpt.sql</code> and read the <code>DBA_HIST_</code> views. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Database open; snapshots exist (check with the <code>dba_hist_snapshot</code> query in Commands to run above).</p>
-      <p><strong>Steps:</strong> 1. In SQL*Plus, run <code>@?/rdbms/admin/awrrpt.sql</code> and pick the snapshot range. 2. Read the Top 5 Timed Foreground Events. 3. Pick the top 3 wait events. 4. For each, write in plain words what it means and what you would do about it.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus — see Commands to run above.</p>
-      <p><strong>Expected output:</strong> The snapshot list and the Top 5 Timed Foreground Events table (see the expected output above); the report file is written to the current directory.</p>
-      <p><strong>Verification:</strong> The three events are named with their percentage of DB time and a next action each.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Only one snapshot exists — AWR needs two snapshots to compare; generate some load and take another snapshot, or wait for the next scheduled one, then re-run the report.</p>
-      <p><strong>Cleanup and rollback:</strong> None — AWR reports are read-only; snapshots age out under the retention setting.</p>
-      <p><strong>Evidence to capture:</strong> The report, the top 3 events with plain-words explanations and next actions. <strong>Completion criteria:</strong> Report generated, top 3 events explained with a next action each.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-awr.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-awr" data-lesson="m4-awr">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-awr checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-awr"> AWR report generated on oracle19c-pdb-lab. Top 3 wait events picked, each explained in plain words, with what you would do about it. (Licensing: AWR is a Diagnostics Pack feature — see the licensing note above before running it on any database other than your own lab.)</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Slow-query diagnosis and SQL tuning <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Create a slow query on purpose, capture its plan, change the index, re-run, and record before and after numbers.</p>
-      <p><strong>Prerequisites:</strong> Lab database; a disposable test table with enough rows to show a plan difference (the ORDERS example in Commands to run above).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A schema user that can create a test table and index. <strong>Estimated duration:</strong> 60 minutes.</p>
-      <p><strong>Initial environment state:</strong> Test table created with rows; no tuning index yet.</p>
-      <p><strong>Steps:</strong> 1. Run the slow query and capture its plan with <code>DBMS_XPLAN.DISPLAY_CURSOR</code>, plus elapsed time and logical reads (see Commands to run above). 2. Add or change the index (<code>CREATE INDEX idx_orders_customer ON app_schema.orders(customer_id);</code>). 3. Re-run the query and capture the plan and numbers again. 4. Compare before and after — and explain the result with the evidence, including if the index did not help.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus — see Commands to run above.</p>
-      <p><strong>Expected output:</strong> Plan hash, rows, and cost for the before and after runs (see the expected output above); the index shows as VALID in <code>dba_indexes</code>.</p>
-      <p><strong>Verification:</strong> Before and after numbers (elapsed time, logical reads, plan) are recorded; the improvement — or the lack of it — is explained with evidence, not assumed.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Adding an index and assuming it helped without re-measuring — always re-run and compare. Tuning the wrong query — check <code>v$sql</code> elapsed time first and confirm this query is the expensive one.</p>
-      <p><strong>Cleanup and rollback:</strong> Drop the test index and the test table when the lab is done. The rollback for a bad index is to drop it — the table is unchanged.</p>
-      <p><strong>Evidence to capture:</strong> Before and after numbers and plans. <strong>Completion criteria:</strong> Before and after recorded, fix explained with numbers.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-slow-query.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-slow-query" data-lesson="m4-slow-query">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-slow-query checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-slow-query"> Slow query created on purpose, plan captured, index added or changed, re-run, before and after recorded.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Security audit and least privilege <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Caution — state-changing lab.</strong> You will revoke privileges. Use a lab-only test user, never a real application user. Record the grants before you revoke anything, so you can re-grant them — that record is your rollback.</p>
-      <p><strong>Objective:</strong> Audit one user, list privileges, revoke the excess, and document the change as a least-privilege story.</p>
-      <p><strong>Prerequisites:</strong> Lab database; a lab-only test user with at least one excess privilege to revoke.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A DBA account that can read <code>dba_sys_privs</code> and grant / revoke. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Test user exists with its current privileges recorded.</p>
-      <p><strong>Steps:</strong> 1. List the user's system privileges (<code>SELECT grantee, privilege FROM dba_sys_privs WHERE grantee = 'APP_USER';</code> — see Commands to run above) and roles. 2. Decide which privileges are excess for what the user does. 3. Revoke one at a time (<code>REVOKE &lt;privilege&gt; FROM &lt;user&gt;;</code>). 4. Verify the user can still do their job and can no longer do the excess action. 5. Write the least-privilege story.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus — see Commands to run above.</p>
-      <p><strong>Expected output:</strong> The privilege list before and after; the revoked action fails afterwards while the needed actions still work.</p>
-      <p><strong>Verification:</strong> Privilege list before and after; a test showing the revoked action now fails and the needed actions still work.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Revoking a privilege the application needs — restore it immediately from the recorded before-list; that is the rollback. Auditing the wrong user — confirm the username before you revoke anything.</p>
-      <p><strong>Cleanup and rollback:</strong> Re-grant any privilege that turns out to be needed, using the recorded before-list. The test user can be dropped when the lab is done.</p>
-      <p><strong>Evidence to capture:</strong> Before and after privilege lists, the story. <strong>Completion criteria:</strong> Audit done, excess revoked, change documented.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-security.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-security" data-lesson="m4-security">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-security checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-security"> Security audit: audit one user, list privileges, revoke excess, document the change. Write the least-privilege story.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: PL/SQL reading practice <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Read one procedure and one trigger, write what each does in plain words, and what could break it.</p>
-      <p><strong>Prerequisites:</strong> Lab database with a procedure and a trigger to read (use the lab schema).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A login that can read the source views. <strong>Estimated duration:</strong> 45 minutes.</p>
-      <p><strong>Initial environment state:</strong> Procedure and trigger exist in the lab schema.</p>
-      <p><strong>Steps:</strong> 1. Read the source in SQL*Plus (<code>SELECT text FROM user_source WHERE name = '…' ORDER BY line;</code> — use the actual object name, in upper case). 2. Write what the procedure does in plain words: inputs, effect, output. 3. Do the same for the trigger: what fires it, what it changes. 4. For each, list one thing that could break it.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the source query.</p>
-      <p><strong>Expected output:</strong> Two plain-words summaries, each naming inputs, effect, and one failure mode.</p>
-      <p><strong>Verification:</strong> Each summary names the inputs, the effect, and one thing that could break it — and says it in plain words, not by repeating the code line by line.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Describing what the code says line by line instead of what it does — step back and state the effect first, then the mechanism.</p>
-      <p><strong>Cleanup and rollback:</strong> None — read-only lab.</p>
-      <p><strong>Evidence to capture:</strong> The two summaries. <strong>Completion criteria:</strong> Both summaries written, each with a failure mode.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-plsql.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-plsql" data-lesson="m4-plsql">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-plsql checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-plsql"> PL/SQL reading practice: read one procedure and one trigger, write what each does in plain words, and what could break it.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Automation — daily health check and backup status scripts <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Write two scripts — a daily health check (tablespace, backup status, Data Guard lag) and a backup status report — and test them on the lab.</p>
-      <p><strong>Prerequisites:</strong> Lab database; shell / Python on the lab host; a read-only database credential for the scripts — never hard-code a password in a script; use a wallet or a credential store.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab; shell / Python on the lab host. <strong>Required permissions:</strong> A read-only database login for the checks. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Lab database open; no scripts exist yet.</p>
-      <p><strong>Steps:</strong> 1. Health check script: tablespace free space, last backup status, and the Data Guard lag query — note that on the single-instance lab the lag query returns no standby rows, so the script must report "no standby configured" rather than error. 2. Backup status report script: last backup time and a LIST BACKUP summary. 3. Run both; check exit codes and log output; fix failures. 4. Run each script a second time to prove it is repeatable.</p>
-      <p><strong>Commands and execution environment:</strong> Linux shell / Python on the lab host, calling SQL*Plus or RMAN for the checks; the queries are the ones in Modules 1, 2, and 4 above.</p>
-      <p><strong>Expected output:</strong> Each script prints a short status (one line per check) and exits 0 when all checks pass; a failing check prints the failure and exits non-zero.</p>
-      <p><strong>Verification:</strong> Both scripts run without errors on the lab, and their output matches a manual check of the same items.</p>
-      <p><strong>Common errors / troubleshooting:</strong> A hard-coded password in the script — remove it and use a wallet or credential store. A script that reports success when a check failed — check exit codes, not just output, and make each check fail loudly.</p>
-      <p><strong>Cleanup and rollback:</strong> Scripts are files, not database changes — keep them; remove any test output files when done.</p>
-      <p><strong>Evidence to capture:</strong> The two scripts and a run log. <strong>Completion criteria:</strong> Two scripts written and tested on the lab.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-automation.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-automation" data-lesson="m4-automation">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-automation checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-automation"> Automation: two scripts written — daily health check (tablespace, backup status, Data Guard lag) and backup status report.</label></p>
     </div>
 
 
-    <div class="lab-detail">
-      <h4>Lab: Evidence-based performance diagnosis — plans, statistics, waits, blocking, TEMP/UNDO, TKPROF, baseline <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Objective:</strong> Diagnose one slow query with evidence at every step — plan with estimated vs actual rows, statistics, wait events, blocking, TEMP/UNDO and tablespace checks — trace it with TKPROF, and record a before/after baseline.</p>
-      <p><strong>Prerequisites:</strong> The slow-query lab above done; a disposable test table with enough rows to show a plan difference (the ORDERS example in Commands to run above); Diagnostics Pack licensing checked for any AWR use (see the licensing note in this module).</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab. <strong>Required permissions:</strong> A schema user that can create a test table and index and read the <code>v$</code> views. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Test table created with rows; no tuning index yet; baseline numbers not yet recorded.</p>
-      <p><strong>Steps:</strong> 1. Record the baseline: run the slow query, capture elapsed time, logical reads and the plan with <code>ALLSTATS LAST</code>; note estimated vs actual rows per step. 2. Check statistics: <code>last_analyzed</code> and stale status for the table; gather statistics if stale and re-capture the plan. 3. Check waits: top non-idle events from <code>v$system_event</code>; say whether the bottleneck is CPU or I/O, with the numbers. 4. Check blocking: the <code>v$session</code> query for blocked sessions and their blockers. 5. Check TEMP, UNDO and tablespace free space with the queries in the wait-event topic above. 6. Trace one execution (SQL Trace on, run the query, trace off) and format it with TKPROF; read the report by elapsed time. 7. Make one change only (an index, or fresh statistics — not both), re-run, and record the after numbers the same way. 8. Write the verdict: what helped, by how much, and what did not.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the plan, statistics, wait, blocking, TEMP/UNDO and tablespace queries; Linux shell on the lab host for <code>tkprof</code> — see the plan-analysis, wait-event and Trace topics above.</p>
-      <p><strong>Expected output:</strong> A baseline table (before numbers, plan hash, E-Rows vs A-Rows); a wait classification with a CPU-or-I/O verdict; a TKPROF report; an after table recorded the same way; a verdict naming the one change and its measured effect — including if the change did not help.</p>
-      <p><strong>Verification:</strong> Before and after numbers exist for the same query on the same data; the E-Rows vs A-Rows gap is explained; the wait verdict matches the numbers; only one thing changed between the two runs.</p>
-      <p><strong>Common errors / troubleshooting:</strong> Changing the index and the statistics at once — the comparison then proves nothing; redo it with one change. Judging a plan by cost instead of by measured rows and time. Tracing the whole database instead of one session — trace one session and one query.</p>
-      <p><strong>Cleanup and rollback:</strong> Drop the test index and the test table when the lab is done. The rollback for a bad index is to drop it — the table is unchanged.</p>
-      <p><strong>Evidence to capture:</strong> The before and after tables, both plans, the TKPROF report, the wait verdict, the written diagnosis. <strong>Completion criteria:</strong> Diagnosis written with evidence at every step; before/after recorded; verdict states what helped and by how much.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-plan-stats.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-plan-stats" data-lesson="m4-plan-stats">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-plan-stats checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-plan-stats"> Evidence-based performance diagnosis: plan with estimated vs actual rows, statistics check, wait-event and blocking analysis, TEMP/UNDO and tablespace checks, TKPROF of a traced query, before/after baseline.</label></p>
     </div>
 
-    <div class="lab-detail">
-      <h4>Lab: Security and automation depth — Unified Auditing, TDE prerequisites, credential handling, idempotent script <span class="lab-class lab-class-a">Class A — Executable in the existing lab</span></h4>
-      <p><strong>Caution — state-changing lab.</strong> This lab reviews audit policies and TDE prerequisites and writes a script; it does not enable TDE and does not change privileges. TDE needs a keystore, a backed-up master key and a verified licence (Advanced Security option) — do not enable it on the lab as part of this exercise. Use a lab-only test user for any credential check, never a real application user.</p>
-      <p><strong>Objective:</strong> Check which audit policies are enabled, complete the TDE prerequisite checklist, review password and credential handling, and write one idempotent script with logging, error handling and a scheduled run.</p>
-      <p><strong>Prerequisites:</strong> The security-audit lab and the automation lab above done; the security and automation topics above read.</p>
-      <p><strong>Required infrastructure:</strong> Single-instance Oracle 19c lab; shell / Python on the lab host. <strong>Required permissions:</strong> A DBA account that can read the audit policy views and <code>v$encryption_wallet</code>; a read-only login for the script's checks. <strong>Estimated duration:</strong> 2 hours.</p>
-      <p><strong>Initial environment state:</strong> Lab database open; audit policies at their default; no keystore configured; the two scripts from the automation lab exist.</p>
-      <p><strong>Steps:</strong> 1. List the enabled audit policies and the available policies; write which actions you would audit on a production database and why. 2. Complete the TDE prerequisite checklist: keystore location in <code>sqlnet.ora</code>, master-key backup plan, wallet-password handling, licensing check — and record that TDE is not enabled as part of this lab. 3. Review credential handling: list the service accounts, check for hard-coded passwords in the scripts from the automation lab, and note the fix for each one found (wallet or credential store). 4. Write one new idempotent script (a tablespace check, or an extension of the health-check script) using the skeleton in the automation topic above: <code>set -euo pipefail</code> or its Python equivalent, timestamped logging, <code>WHENEVER SQLERROR EXIT FAILURE</code> for the SQL*Plus part, and a check-before-create step so the second run reports "already done". 5. Schedule it (cron or DBMS_SCHEDULER) and run it twice: prove the second run changes nothing and exits 0. 6. Sketch an Ansible playbook for the same check (inventory, one idempotent task, <code>--check</code> run, Vault note for the credential) — the sketch is a written deliverable, not an executed run.</p>
-      <p><strong>Commands and execution environment:</strong> SQL*Plus for the audit and wallet queries (see the security topic above); Linux shell / Python on the lab host for the script; the Ansible sketch is written, not executed.</p>
-      <p><strong>Expected output:</strong> The enabled-policy list; a completed TDE checklist with "not enabled" recorded; a credential review with fixes noted; a script that logs its checks, exits 0, and reports "already done" on its second run; an Ansible playbook sketch.</p>
-      <p><strong>Verification:</strong> The second script run changes nothing and its log proves it; every credential issue found has a fix noted; the TDE checklist is complete with the licensing check recorded.</p>
-      <p><strong>Common errors / troubleshooting:</strong> A script that exits 0 when a check failed — check exit codes, not just output. A second run that fails instead of reporting "already done" — add the check-before-create step. Enabling TDE to "try it" without a wallet backup — do not; the checklist is the deliverable, not the encryption.</p>
-      <p><strong>Cleanup and rollback:</strong> Keep the script; remove its test output files when done. No privileges were changed and no encryption was enabled, so there is nothing to roll back.</p>
-      <p><strong>Evidence to capture:</strong> The policy lists, the TDE checklist, the credential review, the script and two run logs, the Ansible sketch. <strong>Completion criteria:</strong> Checklist complete; script runs twice safely with logs; Ansible sketch written.</p>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-sec-auto.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-sec-auto" data-lesson="m4-sec-auto">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-sec-auto checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-sec-auto"> Security and automation depth: unified audit policy check, TDE prerequisite checklist, credential-handling review, and one idempotent script with logging, error handling and a scheduled run.</label></p>
     </div>
 
     <h3>Capstone project — Performance Case Study</h3>
     <p>Deliverable: a written Performance Case Study, with numbers, plus 2 automation scripts.</p>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="m4-cap-case"> Capstone: case study finished — one slow query, before and after numbers (elapsed time, logical reads, plan), and the fix.</label></li>
-      <li><label><input type="checkbox" data-task="m4-cap-awr"> Capstone: AWR before and after included, with the top wait events named.</label></li>
-      <li><label><input type="checkbox" data-task="m4-cap-scripts"> Capstone: 2 automation scripts finished and tested on the lab.</label></li>
-      <li><label><input type="checkbox" data-task="m4-cap-stories"> Capstone: 3 written stories finished — in Situation, Task, Action, Result form, each with numbers.</label></li>
-    </ul>
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-cap-case.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-cap-case" data-lesson="m4-cap-case">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-cap-case checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-cap-case"> Capstone: case study finished — one slow query, before and after numbers (elapsed time, logical reads, plan), and the fix.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-cap-awr.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-cap-awr" data-lesson="m4-cap-awr">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-cap-awr checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-cap-awr"> Capstone: AWR before and after included, with the top wait events named.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-cap-scripts.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-cap-scripts" data-lesson="m4-cap-scripts">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-cap-scripts checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-cap-scripts"> Capstone: 2 automation scripts finished and tested on the lab.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Module 4 lesson for m4-cap-stories.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the lab-detail block / checklist line; the task
+         checkbox now lives in the lesson completion panel, with the same
+         data-task id. -->
+    <div class="lesson-page" id="lesson-m4-cap-stories" data-lesson="m4-cap-stories">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one m4-cap-stories checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="m4-cap-stories"> Capstone: 3 written stories finished — in Situation, Task, Action, Result form, each with numbers.</label></p>
+    </div>
     <p><strong>Acceptance criteria:</strong> The case study proves the fix with before and after numbers, names the wait events, and the scripts run without errors on the lab. A reader can repeat the tuning steps and get the same improvement.</p>
 
     <h3>Interview questions this module answers</h3>
@@ -1940,14 +2091,83 @@ log "health check finished: exit $?"</code></pre>
     <p class="module-progress"><span id="final-capstone-count">0 / 6 done</span> <span class="module-complete" id="final-capstone-complete" hidden>✓ Complete</span></p>
     <p>Combine the 4 module runbooks into one portfolio: Recovery Runbook, HA Failover Plan, Cloud Migration Runbook, Performance Case Study. Then prove it in mock interviews.</p>
     <p>The Final Capstone tasks are written deliverables and mock interviews, not lab exercises — they are listed in the <a href="#capability-matrix">capability matrix</a> as non-lab items. Label every piece of evidence by its source: real lab work (Class A), paid cloud lab (Class B), or simulation / plan (Class C).</p>
-    <ul class="checklist">
-      <li><label><input type="checkbox" data-task="final-portfolio"> Final Capstone: 4 runbooks combined into one portfolio, with timings, screenshots, and row counts where they apply.</label></li>
-      <li><label><input type="checkbox" data-task="final-stories"> Final Capstone: 3 written stories finished, each with numbers, and consistent with the runbooks.</label></li>
-      <li><label><input type="checkbox" data-task="final-mock-1"> Mock interview — Round 1, Recruiter screen, 30 min: tell me about yourself in 2 minutes, why Cloud DBA, RMAN / Data Guard / RAC in one sentence each, cloud experience with honest scope, availability.</label></li>
-      <li><label><input type="checkbox" data-task="final-mock-2"> Mock interview — Round 2, Technical deep dive, 60 min: RMAN recovery, Data Guard lag, RAC failure, slow query, Exadata patching, RDS Multi-AZ.</label></li>
-      <li><label><input type="checkbox" data-task="final-mock-3"> Mock interview — Round 3, Scenario / live lab, 60 min: backup failed last night, app is slow, migrate a schema to RDS. Talk through diagnosis on the lab / RDS console, write the fix plan.</label></li>
-      <li><label><input type="checkbox" data-task="final-redo"> Mock interview — weak answers re-done the next day, with the improved answer written down.</label></li>
-    </ul>
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-portfolio.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-portfolio" data-lesson="final-portfolio">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-portfolio checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-portfolio"> Final Capstone: 4 runbooks combined into one portfolio, with timings, screenshots, and row counts where they apply.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-stories.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-stories" data-lesson="final-stories">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-stories checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-stories"> Final Capstone: 3 written stories finished, each with numbers, and consistent with the runbooks.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-mock-1.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-mock-1" data-lesson="final-mock-1">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-mock-1 checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-mock-1"> Mock interview — Round 1, Recruiter screen, 30 min: tell me about yourself in 2 minutes, why Cloud DBA, RMAN / Data Guard / RAC in one sentence each, cloud experience with honest scope, availability.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-mock-2.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-mock-2" data-lesson="final-mock-2">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-mock-2 checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-mock-2"> Mock interview — Round 2, Technical deep dive, 60 min: RMAN recovery, Data Guard lag, RAC failure, slow query, Exadata patching, RDS Multi-AZ.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-mock-3.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-mock-3" data-lesson="final-mock-3">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-mock-3 checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-mock-3"> Mock interview — Round 3, Scenario / live lab, 60 min: backup failed last night, app is slow, migrate a schema to RDS. Talk through diagnosis on the lab / RDS console, write the fix plan.</label></p>
+    </div>
+
+    <!-- LESSON PHASE 2 (2026-12-01): Final Capstone lesson for final-redo.
+         Full A–M lesson is data in lessons.js, rendered here by renderLessons().
+         This shell replaces the checklist line; the task checkbox now lives in
+         the lesson completion panel, with the same data-task id. -->
+    <div class="lesson-page" id="lesson-final-redo" data-lesson="final-redo">
+      <!-- Fallback if lessons.js fails to load: the full lesson article is
+           rendered by renderLessons(), which replaces this block — but the
+           task checkbox must exist even then, or the 54-task count breaks.
+           Keep exactly one final-redo checkbox on the page at all times. -->
+      <p class="lesson-loading">Lesson loading… If this message stays, the lesson data file (lessons.js) did not load — the full lesson is unavailable, but the task can still be completed below, and the rest of the workshop still works.</p>
+      <p><label><input type="checkbox" data-task="final-redo"> Mock interview — weak answers re-done the next day, with the improved answer written down.</label></p>
+    </div>
     <h3>Scoring rubric</h3>
     <p>Score each answer 1 to 5. Pass is 4/5 on RMAN, 4/5 on Data Guard, and 4/5 on RDS. In Round 3, pass also requires stating the first check, the risk, and the rollback every time. If an answer does not state all three, score it 2/5 and redo it.</p>
     <p>Round 1 pass: clear 2-minute intro, no rambling. Round 2 pass: 4/5 on RMAN, Data Guard, and RDS — those three decide most hires. Round 3 pass: first check, risk, and rollback stated every time.</p>
@@ -2330,7 +2550,7 @@ log "health check finished: exit $?"</code></pre>
       <dt>Data Guard</dt>
       <dd>A primary database plus a physical standby database, with redo transport and redo apply. Module 2 covers physical versus logical standby concepts, redo transport and redo apply, standby redo logs, transport lag versus apply lag, the Data Guard Broker, protection modes, switchover versus failover, Fast-Start Failover and the observer.</dd>
       <dt>Database Insights (CloudWatch)</dt>
-      <dd>The current CloudWatch console experience for monitoring RDS databases, including RDS for Oracle — it replaced Performance Insights (end of life July 31, 2026). It shows database load by wait event and dimension, and the Top SQL behind it. Standard mode is the default (detailed metrics free up to 7 days, with paid retention of 1–24 months); Advanced mode includes 1–24 months retention at no additional cost, plus operating-system process detail, fleet-wide views, per-query statistics, slow SQL, and SQL execution-plan analysis for RDS for Oracle.</dd>
+      <dd>The current CloudWatch console experience for monitoring RDS databases, including RDS for Oracle — it replaced Performance Insights (end of life July 31, 2026). It shows database load by wait event and dimension, and the Top SQL behind it. Standard mode is the default (detailed metrics free up to 7 days, with paid retention of 1–24 months); Advanced mode includes 1–24 months retention, charged at $0.0125 per vCPU-hour, plus operating-system process detail, fleet-wide views, per-query statistics, slow SQL, and SQL execution-plan analysis for RDS for Oracle.</dd>
       <dt>Execution plan</dt>
       <dd>The plan the optimizer chooses for a SQL statement. Module 4 teaches comparing estimated versus actual rows in the plan, and judging a tuning change by the evidence: estimated vs actual rows, logical reads, and elapsed time before and after.</dd>
       <dt>FRA — fast recovery area</dt>
@@ -2451,6 +2671,7 @@ log "health check finished: exit $?"</code></pre>
   </div><!-- .content-col -->
 </div><!-- .app-shell -->
 
-<script src="app.js?v=20261129-e1"></script>
+<script src="lessons.js?v=20261201-p2"></script>
+<script src="app.js?v=20261201-p2"></script>
 </body>
 </html>

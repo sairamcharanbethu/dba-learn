@@ -253,7 +253,7 @@
   // saved progress carries over. Each new bucket is validated the same
   // way: a stored object is kept, anything else falls back to {}.
   function emptyState() {
-    return { version: STATE_VERSION, tasks: {}, quizzes: {}, knowledge: {}, portfolio: {}, simulator: {}, notebook: {}, skills: {}, revision: { flash: { seen: {}, known: {} } }, playground: {}, missions: {}, interview: {} };
+    return { version: STATE_VERSION, tasks: {}, quizzes: {}, knowledge: {}, portfolio: {}, simulator: {}, notebook: {}, skills: {}, revision: { flash: { seen: {}, known: {} } }, playground: {}, missions: {}, interview: {}, lessons: {} };
   }
 
   function load() {
@@ -361,6 +361,19 @@
     if (parsed.interview && typeof parsed.interview === 'object' && !Array.isArray(parsed.interview)) {
       Object.keys(parsed.interview).forEach(function (id) {
         if (parsed.interview[id] && typeof parsed.interview[id] === 'object') state.interview[id] = parsed.interview[id];
+      });
+    }
+    // Lesson Phase 1 bucket (2026-11-30): per-lesson progress detail
+    // { taskId: { read, video, procedure, exercise, kc, evidence,
+    // objectives[], kcAnswers{}, scenario, scenarioAnswers{}, updated } }.
+    // Additive detail only — it never writes to `tasks` and never changes
+    // the 54-task counts. Bad data falls back to defaults.
+    if (parsed.lessons && typeof parsed.lessons === 'object' && !Array.isArray(parsed.lessons)) {
+      Object.keys(parsed.lessons).forEach(function (id) {
+        if (TASK_BY_ID[id]) {
+          var lp = validLessonProgress(parsed.lessons[id]);
+          if (lp) state.lessons[id] = lp;
+        }
       });
     }
     return state;
@@ -530,6 +543,757 @@
     updateAssessmentDashboard();
   }
 
+  /* === LESSON PHASE 1 (2026-11-30): full A–M lessons from lessons.js ===
+     LESSON_CONTENT (window.LESSON_CONTENT, loaded from lessons.js BEFORE
+     app.js) is one object per task. renderLessons() builds each lesson
+     article into its .lesson-page shell. Per-lesson progress lives in the
+     `lessons` bucket (see LESSON-STRUCTURE.md): additive detail only —
+     overall completion REMAINS the task checkbox in state.tasks, video
+     watched NEVER blocks completion, and the evidence row links to the
+     existing Lab Notebook instead of duplicating it. */
+  var LESSON_POINTS = { accuracy: 40, safety: 30, troubleshooting: 20, verification: 10 };
+  var LESSON_SECTIONS = [
+    { key: 'objectives', title: 'Learning objectives' },
+    { key: 'why', title: 'Why this matters in production' },
+    { key: 'theory', title: 'Technical theory and concepts' },
+    { key: 'diagram', title: 'Architecture' },
+    { key: 'watch', title: 'Watch: instructor demonstration' },
+    { key: 'procedure', title: 'Guided hands-on procedure' },
+    { key: 'exercise', title: 'Your turn: practical exercise' },
+    { key: 'validation', title: 'Validation and verification' },
+    { key: 'troubleshooting', title: 'Troubleshooting' },
+    { key: 'scenario', title: 'Production DBA scenario' },
+    { key: 'kc', title: 'Knowledge check' },
+    { key: 'completion', title: 'Lesson completion' }
+  ];
+
+  function defaultLessonProgress() {
+    return { read: false, video: false, procedure: false, exercise: false, kc: false, evidence: false, objectives: [], kcAnswers: {}, scenario: null, scenarioAnswers: {}, updated: '' };
+  }
+
+  function validLessonProgress(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    var p = defaultLessonProgress();
+    ['read', 'video', 'procedure', 'exercise', 'kc', 'evidence'].forEach(function (k) {
+      if (raw[k] === true) p[k] = true;
+    });
+    if (Array.isArray(raw.objectives)) {
+      raw.objectives.forEach(function (i) {
+        if (typeof i === 'number' && i >= 0 && i < 20 && p.objectives.indexOf(i) === -1) p.objectives.push(i);
+      });
+    }
+    [['kcAnswers', 'kc'], ['scenarioAnswers', 'scenario']].forEach(function (pair) {
+      var src = raw[pair[0]];
+      if (src && typeof src === 'object' && !Array.isArray(src)) {
+        Object.keys(src).forEach(function (k) {
+          if (/^\d+$/.test(k) && typeof src[k] === 'number') p[pair[0]][k] = src[k];
+        });
+      }
+    });
+    if (raw.scenario && typeof raw.scenario === 'object' && typeof raw.scenario.score === 'number' && typeof raw.scenario.total === 'number') {
+      p.scenario = { score: raw.scenario.score, total: raw.scenario.total };
+    }
+    if (typeof raw.updated === 'string') p.updated = raw.updated.slice(0, 10);
+    return p;
+  }
+
+  // Read-only: returns the stored entry, or a fresh default WITHOUT
+  // storing it — a lesson the learner has not touched must not create
+  // state (the notebook's init save would persist the entry otherwise).
+  function getLessonProgress(taskId) {
+    return state.lessons[taskId] || defaultLessonProgress();
+  }
+
+  // Write path: create the entry, then mutate it.
+  function ensureLessonProgress(taskId) {
+    if (!state.lessons[taskId]) state.lessons[taskId] = defaultLessonProgress();
+    return state.lessons[taskId];
+  }
+
+  function touchLesson(taskId) {
+    var p = ensureLessonProgress(taskId);
+    p.updated = new Date().toISOString().slice(0, 10);
+    save(state);
+    return p;
+  }
+
+  // Lesson Phase 2 (2026-12-01): module titles for the lesson breadcrumb
+  // and meta line. Keys are the section ids in index.html; TASK_REGISTRY
+  // module values match them. The renderer must not hardcode Module 1.
+  // Named LESSON_MODULE_TITLES on purpose: the dashboard already has a
+  // MODULE_TITLES (strings); this one holds {short, full} objects and
+  // must not collide with it.
+  var LESSON_MODULE_TITLES = {
+    'module-1': { short: 'Module 1', full: 'Module 1 — RMAN & Recovery Deep Dive' },
+    'module-2': { short: 'Module 2', full: 'Module 2 — High Availability: Data Guard, RAC, ASM' },
+    'module-3': { short: 'Module 3', full: 'Module 3 — Cloud DBA: AWS RDS Oracle, OCI, Migration' },
+    'module-4': { short: 'Module 4', full: 'Module 4 — Performance, Security & Automation' },
+    'final-capstone': { short: 'Final Capstone', full: 'Final Capstone — End to End' }
+  };
+  function moduleTitle(mod, which) {
+    var t = LESSON_MODULE_TITLES[mod];
+    if (!t) return which === 'full' ? mod : mod;
+    return which === 'full' ? t.full : t.short;
+  }
+
+  // The sidebar completion dot for a lesson mirrors the task checkbox; it
+  // is not a second source of truth. Generalised in Phase 2: one dot per
+  // lesson, id side-lesson-<taskId>-dot.
+  function updateLessonDot() {
+    if (!window.LESSON_CONTENT) return;
+    window.LESSON_CONTENT.forEach(function (l) {
+      var dot = document.getElementById('side-lesson-' + l.id + '-dot');
+      if (dot) dot.hidden = !(state.tasks && state.tasks[l.id] === true);
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (t && t.matches && t.matches('input[type="checkbox"][data-task]')) updateLessonDot();
+  });
+
+  // Full 54-lesson sidebar list (Phase 2 deferred Phase 1 item). Renders
+  // one link per lesson from LESSON_CONTENT, grouped under its module in
+  // TASK_REGISTRY order, each with the same ✓ dot updateLessonDot() drives.
+  // Called once at init, BEFORE renderLessons(), so the dots exist before
+  // the first updateLessonDot() call. If lessons.js fails to load, the
+  // per-module lists stay empty and the sidebar falls back to the module
+  // links alone (the lessons themselves still show their fallback text).
+  function renderSidebarLessons() {
+    if (!window.LESSON_CONTENT || !window.LESSON_CONTENT.length) return;
+    var ordered = TASK_REGISTRY.map(function (t) {
+      for (var k = 0; k < window.LESSON_CONTENT.length; k++) {
+        if (window.LESSON_CONTENT[k].id === t.id) return window.LESSON_CONTENT[k];
+      }
+      return null;
+    }).filter(function (l) { return !!l; });
+    ordered.forEach(function (lesson) {
+      var list = document.querySelector('.sidebar-lessons[data-module="' + lesson.module + '"]');
+      if (!list || list.querySelector('[data-section="lesson-' + lesson.id + '"]')) return;
+      var li = el('li', '', '');
+      var a = el('a', '', '');
+      a.href = '#lesson-' + lesson.id;
+      a.setAttribute('data-section', 'lesson-' + lesson.id);
+      a.appendChild(document.createTextNode(lesson.title));
+      a.appendChild(document.createTextNode(' '));
+      var dot = el('span', 'side-dot', '✓');
+      dot.id = 'side-lesson-' + lesson.id + '-dot';
+      dot.hidden = true;
+      a.appendChild(dot);
+      li.appendChild(a);
+      list.appendChild(li);
+    });
+  }
+
+  function lessonCodeFigure(env, label, codeText, isOutput) {
+    var fig = el('figure', 'code-block' + (isOutput ? ' output-block' : ''));
+    if (env) fig.setAttribute('data-env', env);
+    var cap = el('figcaption', 'code-head', '');
+    var lab = el('span', 'code-label', '');
+    lab.textContent = label;
+    var btn = el('button', 'copy-btn', 'Copy');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', 'Copy ' + label + ' to clipboard');
+    cap.appendChild(lab);
+    cap.appendChild(btn);
+    fig.appendChild(cap);
+    var pre = el('pre', isOutput ? 'output' : '', '');
+    if (isOutput) {
+      pre.textContent = codeText;
+    } else {
+      var code = el('code', '', '');
+      code.textContent = codeText;
+      pre.appendChild(code);
+    }
+    fig.appendChild(pre);
+    return fig;
+  }
+
+  function lessonSectionHeading(lesson, key, title) {
+    var h = el('h3', '', '');
+    h.id = 'lesson-' + lesson.id + '-' + key;
+    h.textContent = title;
+    return h;
+  }
+
+  // One multiple-choice question with feedback. kind is 'kc' (lesson
+  // knowledge check) or 'scenario' (production scenario). Answers are
+  // stored in the lessons bucket; the 49 existing knowledge checks and
+  // the assessments are untouched. Re-answering is allowed.
+  function renderLessonMcq(parent, lesson, q, qIdx, kind) {
+    var wrap = el('div', 'lesson-q', '');
+    var qt = el('p', 'lesson-q-text', '');
+    qt.textContent = (qIdx + 1) + '. ' + q.q;
+    wrap.appendChild(qt);
+    var opts = el('div', 'lesson-opts', '');
+    var prog = getLessonProgress(lesson.id);
+    var answers = kind === 'kc' ? prog.kcAnswers : prog.scenarioAnswers;
+    var feedback = el('div', 'lesson-feedback', '');
+    feedback.hidden = true;
+    q.options.forEach(function (opt, oIdx) {
+      var b = el('button', 'lesson-opt', '');
+      b.type = 'button';
+      b.textContent = opt;
+      if (answers[qIdx] === oIdx) b.classList.add('is-selected');
+      b.addEventListener('click', function () {
+        var p = ensureLessonProgress(lesson.id);
+        var a = kind === 'kc' ? p.kcAnswers : p.scenarioAnswers;
+        a[qIdx] = oIdx;
+        var isRight = oIdx === q.correct;
+        var isDanger = kind === 'scenario' && q.dangerous && q.dangerous.indexOf(oIdx) !== -1;
+        feedback.hidden = false;
+        feedback.className = 'lesson-feedback' + (isRight ? ' is-correct' : ' is-wrong');
+        var head = isRight ? 'Correct.' : (isDanger ? 'Dangerous action — incorrect.' : 'Incorrect.');
+        var expl = isRight ? q.why : (q.whyWrong && q.whyWrong[oIdx] ? q.whyWrong[oIdx] : q.why);
+        feedback.textContent = head + ' ' + expl;
+        opts.querySelectorAll('.lesson-opt').forEach(function (o) { o.classList.remove('is-selected'); });
+        b.classList.add('is-selected');
+        if (kind === 'kc') {
+          var answered = Object.keys(p.kcAnswers).length;
+          p.kc = answered >= lesson.kc.length;
+        } else {
+          p.scenario = lessonScenarioScore(lesson);
+        }
+        touchLesson(lesson.id);
+        updateLessonCompletion(lesson);
+      });
+      opts.appendChild(b);
+    });
+    wrap.appendChild(opts);
+    wrap.appendChild(feedback);
+    // Restore feedback for an already-answered question on load.
+    if (typeof answers[qIdx] === 'number') {
+      var prev = answers[qIdx];
+      var wasRight = prev === q.correct;
+      var wasDanger = kind === 'scenario' && q.dangerous && q.dangerous.indexOf(prev) !== -1;
+      feedback.hidden = false;
+      feedback.className = 'lesson-feedback' + (wasRight ? ' is-correct' : ' is-wrong');
+      feedback.textContent = (wasRight ? 'Correct.' : (wasDanger ? 'Dangerous action — incorrect.' : 'Incorrect.')) + ' ' + (wasRight ? q.why : (q.whyWrong && q.whyWrong[prev] ? q.whyWrong[prev] : q.why));
+    }
+    parent.appendChild(wrap);
+  }
+
+  function lessonScenarioScore(lesson) {
+    var p = getLessonProgress(lesson.id);
+    var perCat = { accuracy: 0, safety: 0, troubleshooting: 0, verification: 0 };
+    var dangerousPicked = false;
+    lesson.scenario.questions.forEach(function (q, i) {
+      var a = p.scenarioAnswers[i];
+      if (typeof a !== 'number') return;
+      if (q.dangerous && q.dangerous.indexOf(a) !== -1) dangerousPicked = true;
+      if (a === q.correct && q.cat && LESSON_POINTS[q.cat]) perCat[q.cat] += LESSON_POINTS[q.cat];
+    });
+    // A dangerous pick zeroes Safety no matter what else was answered right.
+    if (dangerousPicked) perCat.safety = 0;
+    var total = perCat.accuracy + perCat.safety + perCat.troubleshooting + perCat.verification;
+    return { score: total, total: 100, breakdown: perCat, dangerous: dangerousPicked };
+  }
+
+  // NOTE: a different notebookHasContent(entry) already exists in this
+  // file (Workstream C); this one takes a task id and is named differently
+  // on purpose — two function declarations with the same name would
+  // collide (the later one wins at hoist time).
+  function lessonNotebookHasContent(taskId) {
+    var e = state.notebook && state.notebook[taskId];
+    if (!e || typeof e !== 'object') return false;
+    var fields = ['commands', 'output', 'observations', 'errors', 'troubleshooting', 'resolution', 'lessons'];
+    for (var i = 0; i < fields.length; i++) {
+      if (e[fields[i]] && String(e[fields[i]]).trim()) return true;
+    }
+    if (e.evidence) return true;
+    if (e.status && e.status !== 'planned') return true;
+    return false;
+  }
+
+  function syncLessonEvidence(lesson) {
+    var has = lessonNotebookHasContent(lesson.id);
+    var p = state.lessons[lesson.id];
+    if (has) {
+      if (!p) p = ensureLessonProgress(lesson.id);
+      if (p.evidence !== true) {
+        p.evidence = true;
+        save(state);
+      }
+    } else if (p && p.evidence) {
+      p.evidence = false;
+      save(state);
+    }
+    return has;
+  }
+
+  function updateLessonCompletion(lesson) {
+    var p = getLessonProgress(lesson.id);
+    var status = document.getElementById('lesson-' + lesson.id + '-status');
+    if (status) {
+      var parts = [p.read, p.video, p.procedure, p.exercise, p.kc, p.evidence];
+      var done = parts.filter(function (x) { return x; }).length;
+      status.textContent = 'Lesson progress: ' + done + ' of 6 parts done (reading, video, guided procedure, practical exercise, knowledge check, evidence). Overall completion is the checkbox below — watching the video never blocks it.';
+    }
+    var kcLine = document.getElementById('lesson-' + lesson.id + '-kc-line');
+    if (kcLine) kcLine.textContent = 'Knowledge check: ' + Object.keys(p.kcAnswers).length + ' of ' + lesson.kc.length + ' answered.';
+    var scLine = document.getElementById('lesson-' + lesson.id + '-scenario-line');
+    if (scLine) {
+      var sc = p.scenario;
+      scLine.textContent = sc ? ('Production scenario: ' + sc.score + ' / ' + sc.total + (sc.dangerous ? ' — includes a dangerous action (Safety 0).' : '')) : 'Production scenario: not scored yet.';
+    }
+    var evLine = document.getElementById('lesson-' + lesson.id + '-evidence-line');
+    if (evLine) evLine.textContent = syncLessonEvidence(lesson) ? 'Evidence: recorded in the Lab Notebook for this lab.' : 'Evidence: nothing recorded yet — use the Lab Notebook for this lab.';
+  }
+
+  function renderLessonCompletion(lesson, article) {
+    article.appendChild(lessonSectionHeading(lesson, 'completion', 'Lesson completion'));
+    var intro = el('p', '', 'Mark each part as you finish it. These are your own notes on progress — the only thing that counts toward the 54-task workshop total is the checkbox at the bottom.');
+    article.appendChild(intro);
+    var p = getLessonProgress(lesson.id);
+    var list = el('div', 'lesson-complete-list', '');
+    function toggleRow(label, key, note) {
+      var row = el('div', 'lesson-complete-row', '');
+      var b = el('button', 'lesson-toggle' + (p[key] ? ' is-done' : ''), '');
+      b.type = 'button';
+      b.textContent = (p[key] ? '✓ ' : '') + label;
+      b.setAttribute('aria-pressed', p[key] ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        pr[key] = !pr[key];
+        b.classList.toggle('is-done', pr[key]);
+        b.textContent = (pr[key] ? '✓ ' : '') + label;
+        b.setAttribute('aria-pressed', pr[key] ? 'true' : 'false');
+        touchLesson(lesson.id);
+        updateLessonCompletion(lesson);
+      });
+      row.appendChild(b);
+      if (note) {
+        var n = el('span', 'lesson-complete-note', '');
+        n.textContent = note;
+        row.appendChild(n);
+      }
+      list.appendChild(row);
+      return b;
+    }
+    toggleRow('Mark lesson read', 'read');
+    if (lesson.video) toggleRow('Mark video watched (optional — never required)', 'video');
+    toggleRow('Mark guided procedure done', 'procedure');
+    toggleRow('Mark practical exercise done', 'exercise');
+    var kcRow = el('div', 'lesson-complete-row', '');
+    var kcLine = el('span', 'lesson-complete-note', '');
+    kcLine.id = 'lesson-' + lesson.id + '-kc-line';
+    kcRow.appendChild(kcLine);
+    var kcClear = el('button', 'lesson-toggle', 'Clear knowledge-check answers');
+    kcClear.type = 'button';
+    kcClear.addEventListener('click', function () {
+      var pr = ensureLessonProgress(lesson.id);
+      pr.kcAnswers = {};
+      pr.kc = false;
+      touchLesson(lesson.id);
+      var shell = document.querySelector('.lesson-page[data-lesson="' + lesson.id + '"]');
+      if (shell) delete shell.dataset.rendered;
+      renderLessons();
+    });
+    kcRow.appendChild(kcClear);
+    list.appendChild(kcRow);
+    var scRow = el('div', 'lesson-complete-row', '');
+    var scLine = el('span', 'lesson-complete-note', '');
+    scLine.id = 'lesson-' + lesson.id + '-scenario-line';
+    scRow.appendChild(scLine);
+    list.appendChild(scRow);
+    var evRow = el('div', 'lesson-complete-row', '');
+    var evLine = el('span', 'lesson-complete-note', '');
+    evLine.id = 'lesson-' + lesson.id + '-evidence-line';
+    evRow.appendChild(evLine);
+    var evLink = el('a', '', 'Open the Lab Notebook for this lab →');
+    evLink.href = '#lab-notebook';
+    evRow.appendChild(evLink);
+    list.appendChild(evRow);
+    article.appendChild(list);
+    var status = el('p', 'lesson-status', '');
+    status.id = 'lesson-' + lesson.id + '-status';
+    article.appendChild(status);
+    var boxRow = el('div', 'lesson-complete-row lesson-final', '');
+    var label = el('label', '', '');
+    var box = el('input', '', '');
+    box.type = 'checkbox';
+    box.setAttribute('data-task', lesson.taskId);
+    if (state.tasks[lesson.taskId]) box.checked = true;
+    label.appendChild(box);
+    var boxText = document.createTextNode(' Mark lesson complete — counts toward workshop progress (this is the task checkbox).');
+    label.appendChild(boxText);
+    boxRow.appendChild(label);
+    article.appendChild(boxRow);
+    updateLessonCompletion(lesson);
+  }
+
+  function renderLessons() {
+    if (!window.LESSON_CONTENT || !window.LESSON_CONTENT.length) return;
+    window.LESSON_CONTENT.forEach(function (lesson) {
+      var shell = document.querySelector('.lesson-page[data-lesson="' + lesson.id + '"]');
+      if (!shell || shell.dataset.rendered) return;
+      shell.dataset.rendered = '1';
+      shell.innerHTML = '';
+      var layout = el('div', 'lesson-layout', '');
+      var article = el('article', 'lesson-main', '');
+      // Header: title, meta line, safety warning.
+      var crumbs = el('p', 'crumbs', '');
+      var crumbA = el('a', '', 'Dashboard');
+      crumbA.href = '#overview';
+      crumbs.appendChild(crumbA);
+      crumbs.appendChild(document.createTextNode(' / '));
+      var crumbM = el('a', '', moduleTitle(TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module, 'full'));
+      crumbM.href = '#' + (TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module);
+      crumbs.appendChild(crumbM);
+      crumbs.appendChild(document.createTextNode(' / '));
+      var crumbHere = el('span', 'crumbs-here', '');
+      crumbHere.textContent = lesson.title;
+      crumbs.appendChild(crumbHere);
+      article.appendChild(crumbs);
+      var h = el('h3', '', '');
+      h.textContent = 'Lesson: ' + lesson.title;
+      article.appendChild(h);
+      var meta = el('p', 'lesson-meta', '');
+      var mod = TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module;
+      var modTasks = TASK_REGISTRY.filter(function (t) { return t.module === mod; });
+      var taskNo = modTasks.findIndex(function (t) { return t.id === lesson.id; }) + 1;
+      meta.textContent = moduleTitle(mod, 'short') + ' · Task ' + taskNo + ' of ' + modTasks.length + ' · Class ' + lesson.labClass + ' — ' + (lesson.labClass === 'A' ? 'Executable in the existing lab' : lesson.labClass === 'B' ? 'Requires additional infrastructure' : lesson.labClass === 'C' ? 'Simulation or conceptual exercise' : 'Video demonstration only') + ' · Reading ~' + lesson.meta.readingMinutes + ' min · Hands-on ~' + lesson.meta.handsOnMinutes + ' min · ' + lesson.meta.difficulty;
+      article.appendChild(meta);
+      if (lesson.meta.safety) {
+        var saf = el('p', 'warning safety-warning', '');
+        saf.innerHTML = '<strong>⚠ Safety.</strong> ';
+        saf.appendChild(document.createTextNode(lesson.meta.safety));
+        article.appendChild(saf);
+      }
+      // Objectives.
+      article.appendChild(lessonSectionHeading(lesson, 'objectives', 'Learning objectives'));
+      var objIntro = el('p', '', 'By the end of this lesson, you should be able to:');
+      article.appendChild(objIntro);
+      var objList = el('ol', 'lesson-objectives-list', '');
+      lesson.objectives.forEach(function (o) {
+        var li = el('li', '', '');
+        li.textContent = o;
+        objList.appendChild(li);
+      });
+      article.appendChild(objList);
+      // Why it matters.
+      article.appendChild(lessonSectionHeading(lesson, 'why', 'Why this matters in production'));
+      var why = el('div', 'lesson-prose', lesson.whyItMatters);
+      article.appendChild(why);
+      // Theory.
+      article.appendChild(lessonSectionHeading(lesson, 'theory', 'Technical theory and concepts'));
+      var theory = el('div', 'lesson-prose', lesson.theory);
+      article.appendChild(theory);
+      // Diagram.
+      if (lesson.diagram) {
+        article.appendChild(lessonSectionHeading(lesson, 'diagram', 'Architecture'));
+        var dg = el('figure', 'lesson-diagram', lesson.diagram);
+        var cap = el('figcaption', '', '');
+        cap.textContent = lesson.diagramCaption || '';
+        dg.appendChild(cap);
+        article.appendChild(dg);
+      }
+      // Watch.
+      if (lesson.video) {
+        article.appendChild(lessonSectionHeading(lesson, 'watch', 'Watch: instructor demonstration'));
+        var vIntro = el('p', '', '');
+        vIntro.textContent = 'Video: ' + lesson.video.title + ' — ' + lesson.video.creator + ' (' + lesson.video.duration + '). Watching is optional and never blocks lesson completion.';
+        article.appendChild(vIntro);
+        var vWrap = el('div', 'video', '');
+        var vTitle = el('p', '', '');
+        var vStrong = el('strong', '', '');
+        vStrong.textContent = 'Video — ' + lesson.video.title;
+        vTitle.appendChild(vStrong);
+        vWrap.appendChild(vTitle);
+        var frame = document.createElement('iframe');
+        frame.src = 'https://www.youtube-nocookie.com/embed/' + lesson.video.id;
+        frame.title = lesson.video.title;
+        frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+        frame.setAttribute('allowfullscreen', '');
+        frame.setAttribute('loading', 'lazy');
+        vWrap.appendChild(frame);
+        var vLink = el('p', '', '');
+        var vA = el('a', '', 'Watch on YouTube');
+        vA.href = 'https://www.youtube.com/watch?v=' + lesson.video.id;
+        vLink.appendChild(vA);
+        vWrap.appendChild(vLink);
+        var vWatch = el('p', '', '');
+        var vWatchStrong = el('strong', '', 'What to watch for: ');
+        vWatch.appendChild(vWatchStrong);
+        vWatch.appendChild(document.createTextNode(lesson.video.whatToWatch));
+        vWrap.appendChild(vWatch);
+        if (lesson.video.note) {
+          var vNote = el('p', 'note', '');
+          vNote.textContent = lesson.video.note;
+          vWrap.appendChild(vNote);
+        }
+        article.appendChild(vWrap);
+      }
+      // Guided procedure.
+      article.appendChild(lessonSectionHeading(lesson, 'procedure', 'Guided hands-on procedure'));
+      var procIntro = el('p', '', 'Follow the steps in order. Each step states where it runs — the environment is named on every step — and the environment changes are called out, not silently switched. Expected outputs are examples: your times, IDs and paths will differ.');
+      article.appendChild(procIntro);
+      var steps = el('ol', 'lesson-steps', '');
+      lesson.procedure.forEach(function (s, i) {
+        var li = el('li', 'lesson-step', '');
+        var obj = el('p', 'lesson-step-objective', '');
+        obj.textContent = 'Step ' + (i + 1) + ' — ' + s.objective;
+        li.appendChild(obj);
+        li.appendChild(lessonCodeFigure(s.env, s.env, s.command, false));
+        var expl = el('p', '', '');
+        expl.textContent = s.explanation;
+        li.appendChild(expl);
+        var expH = el('p', '', '');
+        var expStrong = el('strong', '', 'Expected output');
+        expH.appendChild(expStrong);
+        li.appendChild(expH);
+        li.appendChild(lessonCodeFigure('', 'Example output', s.expected, true));
+        var obs = el('p', '', '');
+        var obsStrong = el('strong', '', 'What to observe: ');
+        obs.appendChild(obsStrong);
+        obs.appendChild(document.createTextNode(s.observe));
+        li.appendChild(obs);
+        if (s.errors) {
+          var err = el('p', '', '');
+          var errStrong = el('strong', '', 'Common errors: ');
+          err.appendChild(errStrong);
+          err.appendChild(document.createTextNode(s.errors));
+          li.appendChild(err);
+        }
+        steps.appendChild(li);
+      });
+      article.appendChild(steps);
+      // Your turn.
+      article.appendChild(lessonSectionHeading(lesson, 'exercise', 'Your turn: practical exercise'));
+      var ex = lesson.exercise;
+      var exSc = el('p', '', '');
+      exSc.textContent = ex.scenario;
+      article.appendChild(exSc);
+      var exReq = el('p', '', '');
+      var exReqStrong = el('strong', '', 'Requirements: ');
+      exReq.appendChild(exReqStrong);
+      exReq.appendChild(document.createTextNode(ex.requirements.join(' ')));
+      article.appendChild(exReq);
+      var exStart = el('p', '', '');
+      var exStartStrong = el('strong', '', 'Starting conditions: ');
+      exStart.appendChild(exStartStrong);
+      exStart.appendChild(document.createTextNode(ex.starting));
+      article.appendChild(exStart);
+      var exTasks = el('ol', '', '');
+      ex.tasks.forEach(function (t) {
+        var li = el('li', '', '');
+        li.textContent = t;
+        exTasks.appendChild(li);
+      });
+      article.appendChild(exTasks);
+      var exExp = el('p', '', '');
+      var exExpStrong = el('strong', '', 'Expected result: ');
+      exExp.appendChild(exExpStrong);
+      exExp.appendChild(document.createTextNode(ex.expected));
+      article.appendChild(exExp);
+      var exVer = el('p', '', '');
+      var exVerStrong = el('strong', '', 'Verification: ');
+      exVer.appendChild(exVerStrong);
+      exVer.appendChild(document.createTextNode(ex.verification));
+      article.appendChild(exVer);
+      var exComp = el('p', '', '');
+      var exCompStrong = el('strong', '', 'Completion criteria: ');
+      exComp.appendChild(exCompStrong);
+      exComp.appendChild(document.createTextNode(ex.completion.join(' · ')));
+      article.appendChild(exComp);
+      if (ex.hints && ex.hints.length) {
+        var hints = el('details', 'lesson-hints', '');
+        var hintsSum = el('summary', '', 'Hints (reveal one at a time)');
+        hints.appendChild(hintsSum);
+        var hintsList = el('ol', '', '');
+        ex.hints.forEach(function (hint) {
+          var li = el('li', '', '');
+          li.textContent = hint;
+          hintsList.appendChild(li);
+        });
+        hints.appendChild(hintsList);
+        article.appendChild(hints);
+      }
+      // Validation.
+      article.appendChild(lessonSectionHeading(lesson, 'validation', 'Validation and verification'));
+      var valList = el('div', 'lesson-validation', '');
+      lesson.validation.forEach(function (v) {
+        var row = el('div', 'lesson-validation-row', '');
+        var check = el('p', '', '');
+        var checkStrong = el('strong', '', v.check + ': ');
+        check.appendChild(checkStrong);
+        check.appendChild(document.createTextNode(v.good));
+        row.appendChild(check);
+        row.appendChild(lessonCodeFigure(v.env, v.env, v.command, false));
+        var bad = el('p', '', '');
+        var badStrong = el('strong', '', 'If it differs: ');
+        bad.appendChild(badStrong);
+        bad.appendChild(document.createTextNode(v.bad));
+        row.appendChild(bad);
+        valList.appendChild(row);
+      });
+      article.appendChild(valList);
+      // Troubleshooting.
+      article.appendChild(lessonSectionHeading(lesson, 'troubleshooting', 'Troubleshooting'));
+      lesson.troubleshooting.forEach(function (t) {
+        var box = el('div', 'lesson-trouble', '');
+        var sym = el('p', '', '');
+        var symStrong = el('strong', '', 'Symptom: ');
+        sym.appendChild(symStrong);
+        sym.appendChild(document.createTextNode(t.symptom));
+        box.appendChild(sym);
+        [['Possible cause', t.cause], ['Diagnostic procedure', t.diagnosis], ['Corrective action', t.fix], ['Post-fix verification', t.verify]].forEach(function (pair) {
+          var p2 = el('p', '', '');
+          var s2 = el('strong', '', pair[0] + ': ');
+          p2.appendChild(s2);
+          p2.appendChild(document.createTextNode(pair[1]));
+          box.appendChild(p2);
+        });
+        article.appendChild(box);
+      });
+      // Production scenario.
+      article.appendChild(lessonSectionHeading(lesson, 'scenario', 'Production DBA scenario'));
+      var sc = lesson.scenario;
+      var scTitle = el('p', '', '');
+      var scTitleStrong = el('strong', '', sc.title);
+      scTitle.appendChild(scTitleStrong);
+      article.appendChild(scTitle);
+      var scStory = el('p', '', '');
+      scStory.textContent = sc.story;
+      article.appendChild(scStory);
+      var rubric = el('p', 'lesson-rubric', '');
+      rubric.textContent = sc.rubric;
+      article.appendChild(rubric);
+      var scScore = el('p', 'lesson-scenario-score', '');
+      scScore.id = 'lesson-' + lesson.id + '-scenario-score';
+      article.appendChild(scScore);
+      sc.questions.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'scenario'); });
+      var scProg = getLessonProgress(lesson.id);
+      if (scProg.scenario) {
+        var sc0 = scProg.scenario;
+        scScore.textContent = 'Scenario score: ' + sc0.score + ' / ' + sc0.total + (sc0.dangerous ? ' — includes a dangerous action (Safety 0).' : '');
+      }
+      // Knowledge check (lesson-level; separate from the 49).
+      article.appendChild(lessonSectionHeading(lesson, 'kc', 'Knowledge check'));
+      var kcNote = el('p', 'note', 'Lesson-level check — separate from the workshop\'s 49 knowledge checks. Answer all questions to mark this part done.');
+      article.appendChild(kcNote);
+      lesson.kc.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'kc'); });
+      // Completion panel.
+      renderLessonCompletion(lesson, article);
+      // Prev / next lesson navigation. Order is TASK_REGISTRY order, restricted
+      // to the lessons that exist in LESSON_CONTENT — so LESSON_CONTENT
+      // itself does not have to be in registry order (batches are appended).
+      // At the ends, link back to the module section (first lesson) or the
+      // dashboard (last lesson).
+      var nav = el('nav', 'lesson-nav', '');
+      nav.setAttribute('aria-label', 'Lesson navigation');
+      var orderedLessons = TASK_REGISTRY.map(function (t) {
+        for (var k = 0; k < window.LESSON_CONTENT.length; k++) {
+          if (window.LESSON_CONTENT[k].id === t.id) return window.LESSON_CONTENT[k];
+        }
+        return null;
+      }).filter(function (l) { return !!l; });
+      var lessonIdx = orderedLessons.indexOf(lesson);
+      var prev = el('a', 'lesson-nav-prev', '');
+      if (lessonIdx > 0) {
+        prev.textContent = '← Previous: ' + orderedLessons[lessonIdx - 1].title;
+        prev.href = '#lesson-' + orderedLessons[lessonIdx - 1].id;
+      } else {
+        prev.textContent = '← Back to ' + moduleTitle(mod, 'short');
+        prev.href = '#' + mod;
+      }
+      var next = el('a', 'lesson-nav-next', '');
+      if (lessonIdx >= 0 && lessonIdx < orderedLessons.length - 1) {
+        next.textContent = 'Next: ' + orderedLessons[lessonIdx + 1].title + ' →';
+        next.href = '#lesson-' + orderedLessons[lessonIdx + 1].id;
+      } else {
+        next.textContent = 'Workshop complete — back to Dashboard →';
+        next.href = '#overview';
+      }
+      nav.appendChild(prev);
+      nav.appendChild(next);
+      article.appendChild(nav);
+      // Right panel: TOC, objectives checklist, lab status, references.
+      var panel = el('aside', 'lesson-panel', '');
+      panel.setAttribute('aria-label', 'Lesson guide');
+      var det = el('details', '', '');
+      det.setAttribute('open', '');
+      if (window.innerWidth && window.innerWidth <= 1024) det.removeAttribute('open');
+      var sum = el('summary', '', 'Lesson guide');
+      det.appendChild(sum);
+      var tocH = el('h4', '', 'Contents');
+      det.appendChild(tocH);
+      var toc = el('ul', 'lesson-toc', '');
+      LESSON_SECTIONS.forEach(function (sec) {
+        var has = false;
+        if (sec.key === 'diagram') has = !!lesson.diagram;
+        else if (sec.key === 'watch') has = !!lesson.video;
+        else has = true;
+        if (!has) return;
+        var li = el('li', '', '');
+        var a = el('a', '', sec.title);
+        a.href = '#lesson-' + lesson.id + '-' + sec.key;
+        li.appendChild(a);
+        toc.appendChild(li);
+      });
+      det.appendChild(toc);
+      var objH = el('h4', '', 'Learning objectives');
+      det.appendChild(objH);
+      var objCheck = el('ul', 'lesson-panel-objectives', '');
+      var lp = getLessonProgress(lesson.id);
+      lesson.objectives.forEach(function (o, i) {
+        var li = el('li', '', '');
+        var lab = el('label', '', '');
+        var cb = el('input', '', '');
+        cb.type = 'checkbox';
+        cb.checked = lp.objectives.indexOf(i) !== -1;
+        cb.addEventListener('change', function () {
+          var pr = ensureLessonProgress(lesson.id);
+          var at = pr.objectives.indexOf(i);
+          if (cb.checked && at === -1) pr.objectives.push(i);
+          if (!cb.checked && at !== -1) pr.objectives.splice(at, 1);
+          touchLesson(lesson.id);
+        });
+        lab.appendChild(cb);
+        lab.appendChild(document.createTextNode(' ' + o));
+        li.appendChild(lab);
+        objCheck.appendChild(li);
+      });
+      det.appendChild(objCheck);
+      var labH = el('h4', '', 'Lab status');
+      det.appendChild(labH);
+      var labP = el('p', '', '');
+      var labBadge = el('span', 'lab-class lab-class-' + lesson.labClass.toLowerCase(), 'Class ' + lesson.labClass);
+      labP.appendChild(labBadge);
+      labP.appendChild(document.createTextNode(' ' + lesson.meta.environment));
+      det.appendChild(labP);
+      var prereq = el('p', '', '');
+      var prereqStrong = el('strong', '', 'Prerequisites: ');
+      prereq.appendChild(prereqStrong);
+      prereq.appendChild(document.createTextNode(lesson.meta.prerequisites.join('; ')));
+      det.appendChild(prereq);
+      var refH = el('h4', '', 'Important references');
+      det.appendChild(refH);
+      var refList = el('ul', 'lesson-refs', '');
+      lesson.references.forEach(function (r) {
+        var li = el('li', '', '');
+        var a = el('a', '', r.label);
+        a.href = r.href;
+        li.appendChild(a);
+        refList.appendChild(li);
+      });
+      det.appendChild(refList);
+      panel.appendChild(det);
+      layout.appendChild(article);
+      layout.appendChild(panel);
+      shell.appendChild(layout);
+      updateLessonDot();
+      syncLessonEvidence(lesson);
+    });
+  }
+
+  // Render lessons BEFORE the checkbox wiring below, so the lesson's task
+  // checkbox is wired like every other checkbox, and before the copy-button
+  // loop, so rendered code blocks get copy buttons and highlighting.
+  // The sidebar lesson list renders first, so its ✓ dots exist before the
+  // first updateLessonDot() call inside renderLessons().
+  renderSidebarLessons();
+  renderLessons();
+
   // Wire every checkbox to the shared progress state. Checkboxes whose id
   // is not in the registry are left alone (and never counted); registry
   // tasks with no matching checkbox are reported and count as not done.
@@ -554,7 +1318,7 @@
   var resetBtn = document.getElementById('resetBtn');
   if (resetBtn) {
     resetBtn.addEventListener('click', function () {
-      if (window.confirm('Reset the workshop? This clears all checkboxes, assessment results, knowledge-check answers, simulator results, portfolio checklists, lab notebook entries, skills matrix, revision and flashcard progress, playground exercises, mission results and interview-practice marks saved in this browser.')) {
+      if (window.confirm('Reset the workshop? This clears all checkboxes, assessment results, knowledge-check answers, simulator results, portfolio checklists, lab notebook entries, skills matrix, revision and flashcard progress, playground exercises, mission results, interview-practice marks and lesson progress saved in this browser.')) {
         try { localStorage.removeItem(KEY); } catch (e) {}
         window.location.reload();
       }
@@ -567,7 +1331,7 @@
      or an unrecognised shape is rejected with a plain-language message and
      the saved progress is left untouched; a valid import asks for explicit
      confirmation before it overwrites anything, then reloads. */
-  var STATE_KEYS = ['tasks', 'quizzes', 'knowledge', 'portfolio', 'simulator', 'notebook', 'skills', 'revision', 'playground', 'missions', 'interview'];
+  var STATE_KEYS = ['tasks', 'quizzes', 'knowledge', 'portfolio', 'simulator', 'notebook', 'skills', 'revision', 'playground', 'missions', 'interview', 'lessons'];
 
   function downloadJSON(data, filename) {
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -596,7 +1360,8 @@
       revision: state.revision || { flash: { seen: {}, known: {} } },
       playground: state.playground || {},
       missions: state.missions || {},
-      interview: state.interview || {}
+      interview: state.interview || {},
+      lessons: state.lessons || {}
     };
     downloadJSON(data, 'dba-workshop-progress-' + today + '.json');
     setImportStatus('Progress exported — check your downloads for dba-workshop-progress-' + today + '.json.', false);
@@ -787,6 +1552,28 @@
     var h = document.documentElement;
     var max = h.scrollHeight - h.clientHeight;
     var pct = max > 0 ? Math.round((h.scrollTop / max) * 100) : 0;
+    // Lesson Phase 2: when a full lesson is on screen, the bar tracks
+    // progress through that lesson instead of the whole page. Whichever
+    // .lesson-page intersects the viewport is the current lesson.
+    var vh = window.innerHeight || h.clientHeight;
+    var lessonPages = document.querySelectorAll('.lesson-page');
+    var lessonEl = null;
+    for (var li = 0; li < lessonPages.length; li++) {
+      var lr = lessonPages[li].getBoundingClientRect();
+      if (lr.top < vh && lr.bottom > 0) { lessonEl = lessonPages[li]; break; }
+    }
+    if (lessonEl) {
+      var r = lessonEl.getBoundingClientRect();
+      if (r.top < vh && r.bottom > 0) {
+        var total = r.height - vh;
+        if (total > 0) {
+          var done = Math.min(Math.max(-r.top, 0), total);
+          pct = Math.round((done / total) * 100);
+        } else {
+          pct = 100;
+        }
+      }
+    }
     readBar.style.width = pct + '%';
     readBar.setAttribute('aria-valuenow', String(pct));
   }
@@ -1880,14 +2667,14 @@
           options: [
             'Ignore it — VALIDATE only reports corruption, it never needs action.',
             'Restore the whole database from backup — block recovery cannot fix a single block.',
-            'Run BLOCKRECOVER DATAFILE n BLOCK m in RMAN with the file and block numbers from the VALIDATE output, then re-run VALIDATE to confirm the database is clean.',
+            'Run RECOVER DATAFILE n BLOCK m in RMAN with the file and block numbers from the VALIDATE output, then re-run VALIDATE to confirm the database is clean.',
             'Drop the tablespace immediately — a corrupt block means the tablespace is unrecoverable.'
           ],
           correct: 2,
-          why: 'The corruption lab gives the sequence: run VALIDATE, note the corrupt block number, run BLOCKRECOVER DATAFILE n BLOCK m with the file and block numbers from the VALIDATE output, then re-run VALIDATE to confirm the database is clean — and v$database_block_corruption returns no rows.',
+          why: 'The corruption lab gives the sequence: run VALIDATE, note the corrupt block number, run RECOVER DATAFILE n BLOCK m with the file and block numbers from the VALIDATE output, then re-run VALIDATE to confirm the database is clean — and v$database_block_corruption returns no rows.',
           whyWrong: [
             'VALIDATE reporting corruption is the finding, not the end of the lab. The lab’s completion criteria are: corruption found, block recovered, VALIDATE clean, result recorded.',
-            'Block media recovery exists precisely to recover one block from the backup without restoring the whole database. The lab uses BLOCKRECOVER, not a full restore.',
+            'Block media recovery exists precisely to recover one block from the backup without restoring the whole database. The lab uses RECOVER … BLOCK (BLOCKRECOVER is the older spelling, deprecated since Oracle 12c), not a full restore.',
             '',
             'Dropping the tablespace destroys the test data instead of recovering the block. The lab’s cleanup is to drop the test tablespace after the recovery — not instead of it.'
           ] }
@@ -2178,7 +2965,7 @@
       priv: 'SYSDBA (RMAN target connection).',
       example: 'RMAN> VALIDATE DATABASE;',
       expected: 'VALIDATE reports the corrupt block (file and block number) if there is one; a clean database validates with no corruption reported.',
-      errors: 'VALIDATE reports a corrupt block — note the file and block numbers and use BLOCKRECOVER; do not ignore the report.',
+      errors: 'VALIDATE reports a corrupt block — note the file and block numbers and use RECOVER DATAFILE n BLOCK m (block media recovery); do not ignore the report.',
       ref: { label: 'Oracle Database Backup and Recovery Reference, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/rcmrf/' } },
     { name: 'RESTORE DATAFILE / RECOVER DATAFILE / ALTER DATABASE DATAFILE … ONLINE (PDB)', env: 'RMAN / SQL*Plus', module: 'Module 1',
       syntax: 'RESTORE DATAFILE n; RECOVER DATAFILE n; (RMAN, CDB root) then ALTER DATABASE DATAFILE n ONLINE; (SQL*Plus, PDB service)',
@@ -2236,13 +3023,13 @@
       expected: 'A list of obsolete backup pieces under the current retention policy. Deletion is a separate step: DELETE OBSOLETE in RMAN.',
       errors: 'Deleting backup files by hand from the operating system instead — never do this; delete obsolete backups only with RMAN DELETE OBSOLETE, after checking what REPORT OBSOLETE would remove.',
       ref: { label: 'Oracle Database Backup and Recovery Reference, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/rcmrf/' } },
-    { name: 'BLOCKRECOVER DATAFILE n BLOCK m', env: 'RMAN', module: 'Module 1',
-      syntax: 'BLOCKRECOVER DATAFILE n BLOCK m;',
-      purpose: 'Recover a single corrupt block from backup (block media recovery) without restoring the whole datafile.',
+    { name: 'RECOVER DATAFILE n BLOCK m', env: 'RMAN', module: 'Module 1',
+      syntax: 'RECOVER DATAFILE n BLOCK m;',
+      purpose: 'Recover a single corrupt block from backup (block media recovery) without restoring the whole datafile. The older spelling BLOCKRECOVER is deprecated since Oracle 12c — use RECOVER … BLOCK.',
       priv: 'SYSDBA (RMAN target connection).',
-      example: 'RMAN> BLOCKRECOVER DATAFILE 5 BLOCK 123;',
-      expected: 'BLOCKRECOVER reports media recovery complete; a second VALIDATE reports no corruption and v$database_block_corruption returns no rows. Use the file and block numbers from the VALIDATE output — 5 and 123 are examples only.',
-      errors: 'BLOCKRECOVER with the wrong block number — re-check the VALIDATE output and the corruption view. No usable backup — block media recovery needs the backup; take one first and retry. Corrupt a block only in a disposable test tablespace.',
+      example: 'RMAN> RECOVER DATAFILE 5 BLOCK 123;',
+      expected: 'RECOVER reports media recovery complete; a second VALIDATE reports no corruption and v$database_block_corruption returns no rows. Use the file and block numbers from the VALIDATE output — 5 and 123 are examples only.',
+      errors: 'RECOVER with the wrong block number — re-check the VALIDATE output and the corruption view. No usable backup — block media recovery needs the backup; take one first and retry. Corrupt a block only in a disposable test tablespace.',
       ref: { label: 'Oracle Database Backup and Recovery Advanced User’s Guide, 19c', url: 'https://docs.oracle.com/en/database/oracle/oracle-database/19/bradv/' } },
     { name: 'SELECT file#, name, status FROM v$datafile', env: 'SQL*Plus', module: 'Module 1',
       syntax: "SELECT file#, name, status FROM v$datafile WHERE status != 'ONLINE';",
@@ -4044,7 +4831,7 @@
   // prompt) with an RMAN command word; otherwise SQL.
   function pgDetectLanguage(code) {
     var t = code.replace(/^\s*(RMAN>|SQL>)\s*/i, '').trim().toUpperCase();
-    return /^(BACKUP|RESTORE|RECOVER|CONFIGURE|SHOW\s+ALL|LIST\s+BACKUP|REPORT|VALIDATE|CROSSCHECK|DELETE\s+OBSOLETE|BLOCKRECOVER|ALLOCATE|RUN\s*\{)/.test(t) ? 'RMAN' : 'SQL';
+    return /^(BACKUP|RESTORE|RECOVER|CONFIGURE|SHOW\s+ALL|LIST\s+BACKUP|REPORT|VALIDATE|CROSSCHECK|DELETE\s+OBSOLETE|ALLOCATE|RUN\s*\{)/.test(t) ? 'RMAN' : 'SQL';
   }
 
   // Normalise learner input for matching: strip prompts, collapse
@@ -5005,7 +5792,17 @@
       if (!id) return;
       sec.querySelectorAll('h2, h3, h4').forEach(function (h) {
         var t = h.textContent.replace(/\s+/g, ' ').trim();
-        if (t) add('Lesson', t, '#' + id, '');
+        if (!t) return;
+        // Lesson Phase 1: a heading inside a rendered lesson links to its
+        // own anchor (the lesson section id, or the lesson shell for the
+        // title), so a search result lands on the lesson, not the top of
+        // its module. Every other heading keeps the section link — do not
+        // use h.id generally, because several headings carry ids that are
+        // not the section anchor (e.g. lab-notebook-title).
+        var anchor = id;
+        var lessonShell = h.closest ? h.closest('.lesson-page') : null;
+        if (lessonShell) anchor = h.id || lessonShell.id;
+        add('Lesson', t, '#' + anchor, '');
       });
     });
     // Commands (JS data — the reference itself).
