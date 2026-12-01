@@ -1272,6 +1272,10 @@
   function renderLabLesson(lesson, shell, layout, article, mod) {
     renderLessonHeader(article, lesson, mod);
     var prog = getLessonProgress(lesson.id);
+    // Class C lessons are guided simulations / written deliverables, not
+    // live-infrastructure labs: the step checkbox, Verify intro and
+    // evidence intro say "worked through / decided" instead of "ran".
+    var isSim = lesson.labClass === 'C';
     var total = lesson.procedure.length;
     labCurrentStep[lesson.id] = labFirstIncomplete(lesson);
 
@@ -1407,7 +1411,9 @@
         refreshLabLesson(lesson);
       });
       checkRow.appendChild(cb);
-      checkRow.appendChild(document.createTextNode(' Step complete — I ran this and saw the expected result'));
+      checkRow.appendChild(document.createTextNode(isSim
+        ? ' Step complete — I worked through this step and recorded the decision'
+        : ' Step complete — I ran this and saw the expected result'));
       step.appendChild(checkRow);
       stepsWrap.appendChild(step);
     });
@@ -1510,7 +1516,9 @@
     // is the only place validation lives (not duplicated into the
     // exercise or troubleshooting).
     article.appendChild(lessonSectionHeading(lesson, 'verify', 'Verify your work'));
-    var verIntro = el('p', '', 'The guided steps already ran these checks once. Re-run them here to confirm the result still holds, and tick each one as you confirm it. These are read-only checks — nothing here changes data.');
+    var verIntro = el('p', '', isSim
+      ? 'Work through this checklist to confirm your analysis and deliverable hold together. Tick each item as you confirm it.'
+      : 'The guided steps already ran these checks once. Re-run them here to confirm the result still holds, and tick each one as you confirm it. These are read-only checks — nothing here changes data.');
     article.appendChild(verIntro);
     var verList = el('div', 'lab-verify', '');
     lesson.validation.forEach(function (v, i) {
@@ -1546,7 +1554,9 @@
 
     // F. Record evidence — what actually happened in the learner's lab.
     article.appendChild(lessonSectionHeading(lesson, 'evidence', 'Record evidence'));
-    var evIntro = el('p', '', 'Record what actually happened in your lab — not what the lesson says should happen. This is your evidence for the capstone and for an interviewer who asks "prove it".');
+    var evIntro = el('p', '', isSim
+      ? 'Record what you decided and why — the reasoning and the deliverable are your evidence for the capstone and for an interviewer who asks "prove it".'
+      : 'Record what actually happened in your lab — not what the lesson says should happen. This is your evidence for the capstone and for an interviewer who asks "prove it".');
     article.appendChild(evIntro);
     var evLine = el('p', 'lesson-complete-note', '');
     evLine.id = 'lesson-' + lesson.id + '-evidence-line';
