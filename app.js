@@ -5793,15 +5793,19 @@
       sec.querySelectorAll('h2, h3, h4').forEach(function (h) {
         var t = h.textContent.replace(/\s+/g, ' ').trim();
         if (!t) return;
-        // Lesson Phase 1: a heading inside a rendered lesson links to its
-        // own anchor (the lesson section id, or the lesson shell for the
-        // title), so a search result lands on the lesson, not the top of
-        // its module. Every other heading keeps the section link — do not
-        // use h.id generally, because several headings carry ids that are
-        // not the section anchor (e.g. lab-notebook-title).
+        // A heading inside a rendered lesson links to its own anchor (the
+        // lesson section id, or the lesson shell for the title), so a
+        // search result lands on the lesson, not the top of its module.
+        // Outside a lesson, a heading whose id is a real content anchor
+        // (the h4 topic headings, e.g. m1-fra) links to itself for the
+        // same reason — the old code sent every such result to the top of
+        // its module. Headings whose id is only the section's own title
+        // label (ids ending in "-title", e.g. lab-notebook-title) keep the
+        // section link, so "Lab notebook" still lands on #lab-notebook.
         var anchor = id;
         var lessonShell = h.closest ? h.closest('.lesson-page') : null;
         if (lessonShell) anchor = h.id || lessonShell.id;
+        else if (h.id && h.id.slice(-6) !== '-title') anchor = h.id;
         add('Lesson', t, '#' + anchor, '');
       });
     });
