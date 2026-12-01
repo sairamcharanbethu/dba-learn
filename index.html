@@ -10,7 +10,7 @@
 <meta property="og:description" content="Self-paced Oracle DBA to Cloud DBA workshop: RMAN and recovery, Data Guard, RAC and ASM, AWS RDS and OCI migration, performance, security and automation — with hands-on labs and a final capstone.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://learn.ssmedia.ca/">
-<link rel="stylesheet" href="styles.css?v=20261201-p2b">
+<link rel="stylesheet" href="styles.css?v=20261201-lab1">
 </head>
 <body>
 <div id="readProgress" role="progressbar" aria-label="Reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
@@ -86,8 +86,8 @@
 <main>
   <section class="card dashboard" id="overview" aria-labelledby="dashboard-title" tabindex="-1">
     <h2 id="dashboard-title">Workshop dashboard</h2>
-    <p class="lede">A self-paced Oracle DBA to Cloud DBA workshop: learn deep, prove it in the lab, finish with mock interviews. Work in order — Module 1, then Module 2, then Module 3, then Module 4, then the Final Capstone. No calendar deadlines. Tick a box only after you have done the lab and written the note.</p>
-    <p><strong>Who this is for:</strong> an Oracle DBA with 4+ years of experience — RMAN, Data Guard, RAC, ASM, AWR / ADDM, SQL Trace, upgrades, cloning, capacity planning, 24/7 support, user management, encryption, auditing, DR plans, documentation and mentoring.</p>
+    <p class="lede">Work in order — Module 1, then Module 2, then Module 3, then Module 4, then the Final Capstone. Tick a box only after you have done the lab and written the note.</p>
+    <p><a href="#workshop-overview">Workshop overview: progress by module, time and lab setup →</a></p>
     <div class="dash-grid">
       <div class="dash-panel dash-overall">
         <h3>Overall progress</h3>
@@ -115,16 +115,6 @@
         </details>
         <p id="importStatus" class="import-status" aria-live="polite" role="status"></p>
       </div>
-      <div class="dash-panel dash-modules">
-        <h3>Progress by module</h3>
-        <ul class="dash-module-list">
-          <li class="dash-mod-card" id="dash-module-1-card"><a class="dash-mod-name" href="#module-1">Module 1 — RMAN &amp; Recovery</a><p class="dash-mod-desc">RMAN backups, restore, recovery and the fast recovery area.</p><div class="mini-bar" role="progressbar" aria-label="Module 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-1-bar"><div class="mini-fill" id="dash-module-1-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-1-count">0 / 14 done</span><span class="dash-mod-status" id="dash-module-1-status">Not started</span></p><a class="dash-mod-continue" href="#module-1">Open Module 1 →</a></li>
-          <li class="dash-mod-card" id="dash-module-2-card"><a class="dash-mod-name" href="#module-2">Module 2 — High Availability</a><p class="dash-mod-desc">Data Guard, RAC and ASM — keep the database up when things fail.</p><div class="mini-bar" role="progressbar" aria-label="Module 2 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-2-bar"><div class="mini-fill" id="dash-module-2-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-2-count">0 / 11 done</span><span class="dash-mod-status" id="dash-module-2-status">Not started</span></p><a class="dash-mod-continue" href="#module-2">Open Module 2 →</a></li>
-          <li class="dash-mod-card" id="dash-module-3-card"><a class="dash-mod-name" href="#module-3">Module 3 — Cloud DBA &amp; Migration</a><p class="dash-mod-desc">RDS for Oracle, OCI and migrating a schema to the cloud.</p><div class="mini-bar" role="progressbar" aria-label="Module 3 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-3-bar"><div class="mini-fill" id="dash-module-3-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-3-count">0 / 12 done</span><span class="dash-mod-status" id="dash-module-3-status">Not started</span></p><a class="dash-mod-continue" href="#module-3">Open Module 3 →</a></li>
-          <li class="dash-mod-card" id="dash-module-4-card"><a class="dash-mod-name" href="#module-4">Module 4 — Performance, Security &amp; Automation</a><p class="dash-mod-desc">AWR and tuning, least privilege, and scripts that do the boring work.</p><div class="mini-bar" role="progressbar" aria-label="Module 4 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-4-bar"><div class="mini-fill" id="dash-module-4-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-4-count">0 / 11 done</span><span class="dash-mod-status" id="dash-module-4-status">Not started</span></p><a class="dash-mod-continue" href="#module-4">Open Module 4 →</a></li>
-          <li class="dash-mod-card" id="dash-final-capstone-card"><a class="dash-mod-name" href="#final-capstone">Final Capstone</a><p class="dash-mod-desc">Four runbooks, one portfolio, three mock interviews.</p><div class="mini-bar" role="progressbar" aria-label="Final Capstone progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-final-capstone-bar"><div class="mini-fill" id="dash-final-capstone-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-final-capstone-count">0 / 6 done</span><span class="dash-mod-status" id="dash-final-capstone-status">Not started</span></p><a class="dash-mod-continue" href="#final-capstone">Open Final Capstone →</a></li>
-        </ul>
-      </div>
       <div class="dash-panel dash-next dash-continue">
         <h3>Where you are</h3>
         <p>Current module: <strong id="currentModule">Module 1 — RMAN &amp; Recovery</strong></p>
@@ -148,6 +138,23 @@
         </ul>
         <p><strong id="dash-quiz-summary">0 of 4 assessments passed.</strong></p>
         <p id="dash-kc-count">Knowledge checks answered: 0 / 49 multiple-choice questions.</p>
+      </div>
+          </div>
+  </section>
+
+  <section class="card" id="workshop-overview" aria-labelledby="workshop-overview-title">
+    <h2 id="workshop-overview-title">Workshop overview</h2>
+    <p>Progress by module, and the time and lab setup behind the workshop. The dashboard above keeps only where you are, overall progress, lab completion and assessment results.</p>
+    <div class="dash-grid">
+<div class="dash-panel dash-modules">
+        <h3>Progress by module</h3>
+        <ul class="dash-module-list">
+          <li class="dash-mod-card" id="dash-module-1-card"><a class="dash-mod-name" href="#module-1">Module 1 — RMAN &amp; Recovery</a><p class="dash-mod-desc">RMAN backups, restore, recovery and the fast recovery area.</p><div class="mini-bar" role="progressbar" aria-label="Module 1 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-1-bar"><div class="mini-fill" id="dash-module-1-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-1-count">0 / 14 done</span><span class="dash-mod-status" id="dash-module-1-status">Not started</span></p><a class="dash-mod-continue" href="#module-1">Open Module 1 →</a></li>
+          <li class="dash-mod-card" id="dash-module-2-card"><a class="dash-mod-name" href="#module-2">Module 2 — High Availability</a><p class="dash-mod-desc">Data Guard, RAC and ASM — keep the database up when things fail.</p><div class="mini-bar" role="progressbar" aria-label="Module 2 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-2-bar"><div class="mini-fill" id="dash-module-2-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-2-count">0 / 11 done</span><span class="dash-mod-status" id="dash-module-2-status">Not started</span></p><a class="dash-mod-continue" href="#module-2">Open Module 2 →</a></li>
+          <li class="dash-mod-card" id="dash-module-3-card"><a class="dash-mod-name" href="#module-3">Module 3 — Cloud DBA &amp; Migration</a><p class="dash-mod-desc">RDS for Oracle, OCI and migrating a schema to the cloud.</p><div class="mini-bar" role="progressbar" aria-label="Module 3 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-3-bar"><div class="mini-fill" id="dash-module-3-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-3-count">0 / 12 done</span><span class="dash-mod-status" id="dash-module-3-status">Not started</span></p><a class="dash-mod-continue" href="#module-3">Open Module 3 →</a></li>
+          <li class="dash-mod-card" id="dash-module-4-card"><a class="dash-mod-name" href="#module-4">Module 4 — Performance, Security &amp; Automation</a><p class="dash-mod-desc">AWR and tuning, least privilege, and scripts that do the boring work.</p><div class="mini-bar" role="progressbar" aria-label="Module 4 progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-module-4-bar"><div class="mini-fill" id="dash-module-4-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-module-4-count">0 / 11 done</span><span class="dash-mod-status" id="dash-module-4-status">Not started</span></p><a class="dash-mod-continue" href="#module-4">Open Module 4 →</a></li>
+          <li class="dash-mod-card" id="dash-final-capstone-card"><a class="dash-mod-name" href="#final-capstone">Final Capstone</a><p class="dash-mod-desc">Four runbooks, one portfolio, three mock interviews.</p><div class="mini-bar" role="progressbar" aria-label="Final Capstone progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="dash-final-capstone-bar"><div class="mini-fill" id="dash-final-capstone-fill" style="width:0%"></div></div><p class="dash-mod-meta"><span id="dash-final-capstone-count">0 / 6 done</span><span class="dash-mod-status" id="dash-final-capstone-status">Not started</span></p><a class="dash-mod-continue" href="#final-capstone">Open Final Capstone →</a></li>
+        </ul>
       </div>
       <div class="dash-panel dash-meta">
         <h3>Time and lab setup</h3>
@@ -2671,7 +2678,7 @@ log "health check finished: exit $?"</code></pre>
   </div><!-- .content-col -->
 </div><!-- .app-shell -->
 
-<script src="lessons.js?v=20261201-p2b"></script>
-<script src="app.js?v=20261201-p2b"></script>
+<script src="lessons.js?v=20261201-lab1"></script>
+<script src="app.js?v=20261201-lab1"></script>
 </body>
 </html>

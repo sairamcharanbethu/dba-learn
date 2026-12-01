@@ -541,6 +541,7 @@
       }
     }
     updateAssessmentDashboard();
+    updateLastLessonNav();
   }
 
   /* === LESSON PHASE 1 (2026-11-30): full A–M lessons from lessons.js ===
@@ -567,16 +568,64 @@
     { key: 'completion', title: 'Lesson completion' }
   ];
 
+  // Lab-UX sections (2026-12-01): the step-by-step lab layout. Only
+  // lessons with labUX: true render these; the rest keep LESSON_SECTIONS
+  // until their content is converted (see LAB-STRUCTURE.md).
+  var LAB_SECTIONS = [
+    { key: 'outcome', title: 'What you will accomplish' },
+    { key: 'understand', title: 'Understand this first' },
+    { key: 'diagram', title: 'Architecture' },
+    { key: 'watch', title: 'Watch: instructor demonstration (optional)' },
+    { key: 'lab', title: 'Hands-on lab' },
+    { key: 'exercise', title: 'Practical task' },
+    { key: 'verify', title: 'Verify your work' },
+    { key: 'evidence', title: 'Record evidence' },
+    { key: 'scenario', title: 'Production DBA scenario' },
+    { key: 'kc', title: 'Knowledge check' },
+    { key: 'completion', title: 'Complete the lab' }
+  ];
+
+  // Lab-UX state (2026-12-01): per-lesson lab progress, additive to the
+  // Phase 1 bucket. `steps` = indices of guided-procedure steps the
+  // learner ticked; `evidence` = the lab evidence form (see
+  // LAB-STRUCTURE.md); `verified` = the Verify checklist is fully
+  // ticked; `labComplete` = the learner's explicit confirmation in the
+  // Complete-the-lab section. `notebook` is the legacy notebook-derived
+  // evidence flag: the old boolean `evidence` field migrates to it in
+  // validLessonProgress(), so pre-lab-UX exports keep their meaning.
+  function defaultEvidence() {
+    return { command: '', output: '', notes: '', timeTaken: '', evidenceRef: '', problems: '', noOutput: false };
+  }
+
   function defaultLessonProgress() {
-    return { read: false, video: false, procedure: false, exercise: false, kc: false, evidence: false, objectives: [], kcAnswers: {}, scenario: null, scenarioAnswers: {}, updated: '' };
+    return { read: false, video: false, procedure: false, exercise: false, kc: false, evidence: defaultEvidence(), notebook: false, steps: [], verifyChecks: [], verified: false, labComplete: false, objectives: [], kcAnswers: {}, scenario: null, scenarioAnswers: {}, updated: '' };
   }
 
   function validLessonProgress(raw) {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
     var p = defaultLessonProgress();
-    ['read', 'video', 'procedure', 'exercise', 'kc', 'evidence'].forEach(function (k) {
+    ['read', 'video', 'procedure', 'exercise', 'kc', 'verified', 'labComplete', 'notebook'].forEach(function (k) {
       if (raw[k] === true) p[k] = true;
     });
+    // Legacy evidence was a boolean (notebook-derived). It migrates to
+    // `notebook`; the `evidence` name now holds the lab evidence form.
+    if (raw.evidence === true) p.notebook = true;
+    if (raw.evidence && typeof raw.evidence === 'object' && !Array.isArray(raw.evidence)) {
+      ['command', 'output', 'notes', 'timeTaken', 'evidenceRef', 'problems'].forEach(function (k) {
+        if (typeof raw.evidence[k] === 'string') p.evidence[k] = raw.evidence[k].slice(0, 4000);
+      });
+      if (raw.evidence.noOutput === true) p.evidence.noOutput = true;
+    }
+    if (Array.isArray(raw.steps)) {
+      raw.steps.forEach(function (i) {
+        if (typeof i === 'number' && i >= 0 && i < 50 && p.steps.indexOf(i) === -1) p.steps.push(i);
+      });
+    }
+    if (Array.isArray(raw.verifyChecks)) {
+      raw.verifyChecks.forEach(function (i) {
+        if (typeof i === 'number' && i >= 0 && i < 50 && p.verifyChecks.indexOf(i) === -1) p.verifyChecks.push(i);
+      });
+    }
     if (Array.isArray(raw.objectives)) {
       raw.objectives.forEach(function (i) {
         if (typeof i === 'number' && i >= 0 && i < 20 && p.objectives.indexOf(i) === -1) p.objectives.push(i);
@@ -809,22 +858,51 @@
     var p = state.lessons[lesson.id];
     if (has) {
       if (!p) p = ensureLessonProgress(lesson.id);
-      if (p.evidence !== true) {
-        p.evidence = true;
+      if (p.notebook !== true) {
+        p.notebook = true;
         save(state);
       }
-    } else if (p && p.evidence) {
-      p.evidence = false;
+    } else if (p && p.notebook) {
+      p.notebook = false;
       save(state);
     }
     return has;
   }
 
+  // Lab-UX helpers (2026-12-01). Evidence counts as recorded when the
+  // learner filled in the actual command AND the actual output, or
+  // explicitly chose "no output to record".
+  function lessonEvidenceRecorded(p) {
+    if (!p || !p.evidence || typeof p.evidence !== 'object') return false;
+    if (p.evidence.noOutput === true) return true;
+    return (p.evidence.command || '').trim() !== '' && (p.evidence.output || '').trim() !== '';
+  }
+
+  function lessonStepsDone(p, lesson) {
+    if (!p || !lesson || !lesson.procedure) return false;
+    return lesson.procedure.length > 0 && p.steps.length >= lesson.procedure.length;
+  }
+
+  // The lab completion gate: every condition plus what is still missing.
+  // The task checkbox is enabled only when missing.length === 0 (or the
+  // task is already ticked, so the learner can always untick it).
+  function labGateStatus(lesson) {
+    var p = getLessonProgress(lesson.id);
+    var missing = [];
+    if (!lessonStepsDone(p, lesson)) missing.push('guided steps (' + p.steps.length + ' of ' + lesson.procedure.length + ' ticked)');
+    if (p.exercise !== true) missing.push('practical exercise');
+    if (p.verified !== true) missing.push('verification checklist');
+    if (!lessonEvidenceRecorded(p)) missing.push('evidence (actual command + actual output, or "no output to record")');
+    if (p.labComplete !== true) missing.push('your confirmation below');
+    return { missing: missing, stepsDone: lessonStepsDone(p, lesson), evidenceDone: lessonEvidenceRecorded(p) };
+  }
+
   function updateLessonCompletion(lesson) {
+    if (lesson.labUX) { refreshLabLesson(lesson); return; }
     var p = getLessonProgress(lesson.id);
     var status = document.getElementById('lesson-' + lesson.id + '-status');
     if (status) {
-      var parts = [p.read, p.video, p.procedure, p.exercise, p.kc, p.evidence];
+      var parts = [p.read, p.video, p.procedure, p.exercise, p.kc, p.notebook];
       var done = parts.filter(function (x) { return x; }).length;
       status.textContent = 'Lesson progress: ' + done + ' of 6 parts done (reading, video, guided procedure, practical exercise, knowledge check, evidence). Overall completion is the checkbox below — watching the video never blocks it.';
     }
@@ -921,6 +999,696 @@
     updateLessonCompletion(lesson);
   }
 
+  // ---- Lab-UX shared lesson pieces (2026-12-01) ----
+  // The article renderer (old A–M layout) and the lab renderer (new
+  // step-by-step layout) share the header, the production scenario, the
+  // knowledge check, the prev/next navigation and the right panel, so a
+  // fix in one layout cannot drift from the other.
+
+  function renderLessonHeader(article, lesson, mod) {
+    var crumbs = el('p', 'crumbs', '');
+    var crumbA = el('a', '', 'Dashboard');
+    crumbA.href = '#overview';
+    crumbs.appendChild(crumbA);
+    crumbs.appendChild(document.createTextNode(' / '));
+    var crumbM = el('a', '', moduleTitle(mod, 'full'));
+    crumbM.href = '#' + mod;
+    crumbs.appendChild(crumbM);
+    crumbs.appendChild(document.createTextNode(' / '));
+    var crumbHere = el('span', 'crumbs-here', '');
+    crumbHere.textContent = lesson.title;
+    crumbs.appendChild(crumbHere);
+    article.appendChild(crumbs);
+    var h = el('h3', '', '');
+    h.textContent = 'Lesson: ' + lesson.title;
+    article.appendChild(h);
+    var meta = el('p', 'lesson-meta', '');
+    var modTasks = TASK_REGISTRY.filter(function (t) { return t.module === mod; });
+    var taskNo = modTasks.findIndex(function (t) { return t.id === lesson.id; }) + 1;
+    meta.textContent = moduleTitle(mod, 'short') + ' · Task ' + taskNo + ' of ' + modTasks.length + ' · Class ' + lesson.labClass + ' — ' + (lesson.labClass === 'A' ? 'Executable in the existing lab' : lesson.labClass === 'B' ? 'Requires additional infrastructure' : lesson.labClass === 'C' ? 'Simulation or conceptual exercise' : 'Video demonstration only') + ' · Reading ~' + lesson.meta.readingMinutes + ' min · Hands-on ~' + lesson.meta.handsOnMinutes + ' min · ' + lesson.meta.difficulty;
+    article.appendChild(meta);
+    if (lesson.meta.safety) {
+      var saf = el('p', 'warning safety-warning', '');
+      saf.innerHTML = '<strong>⚠ Safety.</strong> ';
+      saf.appendChild(document.createTextNode(lesson.meta.safety));
+      article.appendChild(saf);
+    }
+  }
+
+  function renderLessonScenario(article, lesson) {
+    article.appendChild(lessonSectionHeading(lesson, 'scenario', 'Production DBA scenario'));
+    var sc = lesson.scenario;
+    var scTitle = el('p', '', '');
+    var scTitleStrong = el('strong', '', sc.title);
+    scTitle.appendChild(scTitleStrong);
+    article.appendChild(scTitle);
+    var scStory = el('p', '', '');
+    scStory.textContent = sc.story;
+    article.appendChild(scStory);
+    var rubric = el('p', 'lesson-rubric', '');
+    rubric.textContent = sc.rubric;
+    article.appendChild(rubric);
+    var scScore = el('p', 'lesson-scenario-score', '');
+    scScore.id = 'lesson-' + lesson.id + '-scenario-score';
+    article.appendChild(scScore);
+    sc.questions.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'scenario'); });
+    var scProg = getLessonProgress(lesson.id);
+    if (scProg.scenario) {
+      var sc0 = scProg.scenario;
+      scScore.textContent = 'Scenario score: ' + sc0.score + ' / ' + sc0.total + (sc0.dangerous ? ' — includes a dangerous action (Safety 0).' : '');
+    }
+  }
+
+  function renderLessonKc(article, lesson) {
+    article.appendChild(lessonSectionHeading(lesson, 'kc', 'Knowledge check'));
+    var kcNote = el('p', 'note', 'Lesson-level check — separate from the workshop\'s 49 knowledge checks. Answer all questions to mark this part done.');
+    article.appendChild(kcNote);
+    lesson.kc.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'kc'); });
+  }
+
+  // The last lesson's next link must never claim the workshop is complete
+  // unless it is: at 0/54 it said "Workshop complete" (2026-12-01 bug).
+  // Its text is owned by updateLastLessonNav(), called from
+  // updateProgress() on every progress change.
+  function updateLastLessonNav() {
+    var link = document.getElementById('last-lesson-nav');
+    if (!link) return;
+    var done = countDone();
+    link.textContent = (TASK_REGISTRY.length > 0 && done === TASK_REGISTRY.length)
+      ? 'Workshop complete — back to Dashboard →'
+      : 'Back to Dashboard →';
+  }
+
+  function renderLessonNav(article, lesson, mod) {
+    var nav = el('nav', 'lesson-nav', '');
+    nav.setAttribute('aria-label', 'Lesson navigation');
+    var orderedLessons = TASK_REGISTRY.map(function (t) {
+      for (var k = 0; k < window.LESSON_CONTENT.length; k++) {
+        if (window.LESSON_CONTENT[k].id === t.id) return window.LESSON_CONTENT[k];
+      }
+      return null;
+    }).filter(function (l) { return !!l; });
+    var lessonIdx = orderedLessons.indexOf(lesson);
+    var prev = el('a', 'lesson-nav-prev', '');
+    if (lessonIdx > 0) {
+      prev.textContent = '← Previous: ' + orderedLessons[lessonIdx - 1].title;
+      prev.href = '#lesson-' + orderedLessons[lessonIdx - 1].id;
+    } else {
+      prev.textContent = '← Back to ' + moduleTitle(mod, 'short');
+      prev.href = '#' + mod;
+    }
+    var next = el('a', 'lesson-nav-next', '');
+    if (lessonIdx >= 0 && lessonIdx < orderedLessons.length - 1) {
+      next.textContent = 'Next: ' + orderedLessons[lessonIdx + 1].title + ' →';
+      next.href = '#lesson-' + orderedLessons[lessonIdx + 1].id;
+    } else {
+      next.id = 'last-lesson-nav';
+      next.textContent = 'Back to Dashboard →';
+      next.href = '#overview';
+    }
+    nav.appendChild(prev);
+    nav.appendChild(next);
+    article.appendChild(nav);
+    updateLastLessonNav();
+  }
+
+  function renderLessonPanel(layout, lesson, sections, progressBlock) {
+    var panel = el('aside', 'lesson-panel', '');
+    panel.setAttribute('aria-label', 'Lesson guide');
+    var det = el('details', '', '');
+    det.setAttribute('open', '');
+    if (window.innerWidth && window.innerWidth <= 1024) det.removeAttribute('open');
+    var sum = el('summary', '', 'Lesson guide');
+    det.appendChild(sum);
+    if (progressBlock) det.appendChild(progressBlock);
+    var tocH = el('h4', '', 'Contents');
+    det.appendChild(tocH);
+    var toc = el('ul', 'lesson-toc', '');
+    sections.forEach(function (sec) {
+      var has = false;
+      if (sec.key === 'diagram') has = !!lesson.diagram;
+      else if (sec.key === 'watch') has = !!lesson.video;
+      else has = true;
+      if (!has) return;
+      var li = el('li', '', '');
+      var a = el('a', '', sec.title);
+      a.href = '#lesson-' + lesson.id + '-' + sec.key;
+      li.appendChild(a);
+      toc.appendChild(li);
+    });
+    det.appendChild(toc);
+    var objH = el('h4', '', 'Learning objectives');
+    det.appendChild(objH);
+    var objCheck = el('ul', 'lesson-panel-objectives', '');
+    var lp = getLessonProgress(lesson.id);
+    lesson.objectives.forEach(function (o, i) {
+      var li = el('li', '', '');
+      var lab = el('label', '', '');
+      var cb = el('input', '', '');
+      cb.type = 'checkbox';
+      cb.checked = lp.objectives.indexOf(i) !== -1;
+      cb.addEventListener('change', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        var at = pr.objectives.indexOf(i);
+        if (cb.checked && at === -1) pr.objectives.push(i);
+        if (!cb.checked && at !== -1) pr.objectives.splice(at, 1);
+        touchLesson(lesson.id);
+      });
+      lab.appendChild(cb);
+      lab.appendChild(document.createTextNode(' ' + o));
+      li.appendChild(lab);
+      objCheck.appendChild(li);
+    });
+    det.appendChild(objCheck);
+    var labH = el('h4', '', 'Lab status');
+    det.appendChild(labH);
+    var labP = el('p', '', '');
+    var labBadge = el('span', 'lab-class lab-class-' + lesson.labClass.toLowerCase(), 'Class ' + lesson.labClass);
+    labP.appendChild(labBadge);
+    labP.appendChild(document.createTextNode(' ' + lesson.meta.environment));
+    det.appendChild(labP);
+    var prereq = el('p', '', '');
+    var prereqStrong = el('strong', '', 'Prerequisites: ');
+    prereq.appendChild(prereqStrong);
+    prereq.appendChild(document.createTextNode(lesson.meta.prerequisites.join('; ')));
+    det.appendChild(prereq);
+    var refH = el('h4', '', 'Important references');
+    det.appendChild(refH);
+    var refList = el('ul', 'lesson-refs', '');
+    lesson.references.forEach(function (r) {
+      var li = el('li', '', '');
+      var a = el('a', '', r.label);
+      a.href = r.href;
+      li.appendChild(a);
+      refList.appendChild(li);
+    });
+    det.appendChild(refList);
+    panel.appendChild(det);
+    layout.appendChild(panel);
+    return panel;
+  }
+
+  // ---- Lab-UX renderer (2026-12-01) ----
+  // One step at a time, not one long article. The current step index is
+  // UI-only (not persisted); per-step ticks, verification ticks, evidence
+  // and the completion confirmation live in the lessons bucket and
+  // survive a reload. Nothing here executes a command or claims one ran:
+  // the learner runs commands in their own lab and records the result.
+  var labCurrentStep = {};
+
+  function labFirstIncomplete(lesson) {
+    var p = getLessonProgress(lesson.id);
+    for (var i = 0; i < lesson.procedure.length; i++) {
+      if (p.steps.indexOf(i) === -1) return i;
+    }
+    return 0;
+  }
+
+  function showLabStep(lessonId, idx) {
+    var lesson = null;
+    for (var k = 0; k < window.LESSON_CONTENT.length; k++) {
+      if (window.LESSON_CONTENT[k].id === lessonId) lesson = window.LESSON_CONTENT[k];
+    }
+    if (!lesson) return;
+    if (idx < 0) idx = 0;
+    if (idx > lesson.procedure.length - 1) idx = lesson.procedure.length - 1;
+    labCurrentStep[lessonId] = idx;
+    for (var i = 0; i < lesson.procedure.length; i++) {
+      var stepEl = document.getElementById('lab-' + lessonId + '-step-' + i);
+      if (stepEl) stepEl.hidden = (i !== idx);
+    }
+    refreshLabLesson(lesson);
+  }
+
+  function refreshLabLesson(lesson) {
+    var p = getLessonProgress(lesson.id);
+    var total = lesson.procedure.length;
+    var cur = labCurrentStep[lesson.id];
+    if (typeof cur !== 'number' || cur < 0 || cur >= total) cur = labFirstIncomplete(lesson);
+    var gate = labGateStatus(lesson);
+    var label = document.getElementById('lab-' + lesson.id + '-step-label');
+    if (label) label.textContent = 'Step ' + (cur + 1) + ' of ' + total + ' — ' + lesson.procedure[cur].objective;
+    var fill = document.getElementById('lab-' + lesson.id + '-step-fill');
+    if (fill) fill.style.width = Math.round((p.steps.length / total) * 100) + '%';
+    var barWrap = document.getElementById('lab-' + lesson.id + '-step-bar');
+    if (barWrap) barWrap.setAttribute('aria-valuenow', String(Math.round((p.steps.length / total) * 100)));
+    var panelLine = document.getElementById('lab-' + lesson.id + '-panel-line');
+    if (panelLine) panelLine.textContent = p.steps.length + ' of ' + total + ' steps done' + (p.verified ? ' · verification done' : ' · verification not done') + (lessonEvidenceRecorded(p) ? ' · evidence recorded' : ' · evidence not recorded');
+    var panelBtns = document.querySelectorAll('#lesson-' + lesson.id + ' .lab-panel-step');
+    panelBtns.forEach(function (b, i) {
+      b.classList.toggle('is-done', p.steps.indexOf(i) !== -1);
+      b.classList.toggle('is-current', i === cur);
+    });
+    var prevBtn = document.getElementById('lab-' + lesson.id + '-prev');
+    if (prevBtn) prevBtn.disabled = cur === 0;
+    var nextBtn = document.getElementById('lab-' + lesson.id + '-next');
+    if (nextBtn) nextBtn.disabled = cur === total - 1;
+    var gateList = document.getElementById('lab-' + lesson.id + '-gate-list');
+    if (gateList) {
+      gateList.innerHTML = '';
+      if (gate.missing.length === 0) {
+        gateList.appendChild(el('li', 'lab-gate-ok', 'All requirements met — you can mark the lesson complete below.'));
+      } else {
+        gate.missing.forEach(function (m) {
+          gateList.appendChild(el('li', '', 'Still to do: ' + m));
+        });
+      }
+    }
+    var box = document.getElementById('lab-' + lesson.id + '-task-box');
+    if (box) box.disabled = !(state.tasks[lesson.taskId] === true || gate.missing.length === 0);
+    var st = document.getElementById('lesson-' + lesson.id + '-status');
+    if (st) st.textContent = 'Lab progress: ' + p.steps.length + ' of ' + total + ' steps · exercise ' + (p.exercise ? 'done' : 'not done') + ' · verification ' + (p.verified ? 'done' : 'not done') + ' · evidence ' + (lessonEvidenceRecorded(p) ? 'recorded' : 'not recorded') + '. The task checkbox below unlocks when everything above is done and you have confirmed.';
+    var kcLine = document.getElementById('lesson-' + lesson.id + '-kc-line');
+    if (kcLine) kcLine.textContent = 'Knowledge check: ' + Object.keys(p.kcAnswers).length + ' of ' + lesson.kc.length + ' answered.';
+    var scLine = document.getElementById('lesson-' + lesson.id + '-scenario-line');
+    if (scLine) {
+      var sc = p.scenario;
+      scLine.textContent = sc ? ('Production scenario: ' + sc.score + ' / ' + sc.total + (sc.dangerous ? ' — includes a dangerous action (Safety 0).' : '')) : 'Production scenario: not scored yet.';
+    }
+    var evLine = document.getElementById('lesson-' + lesson.id + '-evidence-line');
+    if (evLine) evLine.textContent = lessonEvidenceRecorded(p) ? 'Evidence: recorded in the form below.' : 'Evidence: nothing recorded yet — fill in the form below.';
+  }
+
+  function renderLabLesson(lesson, shell, layout, article, mod) {
+    renderLessonHeader(article, lesson, mod);
+    var prog = getLessonProgress(lesson.id);
+    var total = lesson.procedure.length;
+    labCurrentStep[lesson.id] = labFirstIncomplete(lesson);
+
+    // A. What you will accomplish — one short outcome + this lab's own
+    // prerequisites only. Shared setup lives in the Lab section.
+    article.appendChild(lessonSectionHeading(lesson, 'outcome', 'What you will accomplish'));
+    var out = el('p', '', '');
+    out.textContent = lesson.outcome || (lesson.objectives[0] || '');
+    article.appendChild(out);
+    var preH = el('p', '', '');
+    preH.appendChild(el('strong', '', 'Prerequisites for this lab: '));
+    preH.appendChild(document.createTextNode(lesson.meta.prerequisites.join('; ')));
+    article.appendChild(preH);
+    var setupNote = el('p', 'note', '');
+    setupNote.appendChild(document.createTextNode('Lab setup, environment prerequisites and global safety rules live in the '));
+    var setupA = el('a', '', 'Lab section');
+    setupA.href = '#lab';
+    setupNote.appendChild(setupA);
+    setupNote.appendChild(document.createTextNode(' — this lesson lists only what this exercise needs.'));
+    article.appendChild(setupNote);
+
+    // B. Understand this first — concise theory, diagram, optional video.
+    article.appendChild(lessonSectionHeading(lesson, 'understand', 'Understand this first'));
+    article.appendChild(el('div', 'lesson-prose', lesson.whyItMatters));
+    article.appendChild(el('div', 'lesson-prose', lesson.theory));
+    if (lesson.diagram) {
+      article.appendChild(lessonSectionHeading(lesson, 'diagram', 'Architecture'));
+      var dg = el('figure', 'lesson-diagram', lesson.diagram);
+      var cap = el('figcaption', '', '');
+      cap.textContent = lesson.diagramCaption || '';
+      dg.appendChild(cap);
+      article.appendChild(dg);
+    }
+    if (lesson.video) {
+      article.appendChild(lessonSectionHeading(lesson, 'watch', 'Watch: instructor demonstration (optional)'));
+      var vIntro = el('p', '', '');
+      vIntro.textContent = 'Video: ' + lesson.video.title + ' — ' + lesson.video.creator + ' (' + lesson.video.duration + '). Watching is optional and never blocks lesson completion.';
+      article.appendChild(vIntro);
+      var vWrap = el('div', 'video', '');
+      var vTitle = el('p', '', '');
+      var vStrong = el('strong', '', '');
+      vStrong.textContent = 'Video — ' + lesson.video.title;
+      vTitle.appendChild(vStrong);
+      vWrap.appendChild(vTitle);
+      var frame = document.createElement('iframe');
+      frame.src = 'https://www.youtube-nocookie.com/embed/' + lesson.video.id;
+      frame.title = lesson.video.title;
+      frame.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+      frame.setAttribute('allowfullscreen', '');
+      frame.setAttribute('loading', 'lazy');
+      vWrap.appendChild(frame);
+      var vLink = el('p', '', '');
+      var vA = el('a', '', 'Watch on YouTube');
+      vA.href = 'https://www.youtube.com/watch?v=' + lesson.video.id;
+      vLink.appendChild(vA);
+      vWrap.appendChild(vLink);
+      var vWatch = el('p', '', '');
+      var vWatchStrong = el('strong', '', 'What to watch for: ');
+      vWatch.appendChild(vWatchStrong);
+      vWatch.appendChild(document.createTextNode(lesson.video.whatToWatch));
+      vWrap.appendChild(vWatch);
+      if (lesson.video.note) {
+        var vNote = el('p', 'note', '');
+        vNote.textContent = lesson.video.note;
+        vWrap.appendChild(vNote);
+      }
+      article.appendChild(vWrap);
+    }
+
+    // C. Hands-on lab — one step visible at a time.
+    article.appendChild(lessonSectionHeading(lesson, 'lab', 'Hands-on lab'));
+    var labIntro = el('p', '', 'One step at a time. Run each command in your own lab — this site has no connection to your database and never claims a command ran. Tick a step only after you ran it and saw the expected result.');
+    article.appendChild(labIntro);
+    var companion = el('div', 'lab-companion', '');
+    companion.id = 'lab-' + lesson.id + '-companion';
+    var progLine = el('p', 'lab-progress-line', '');
+    var progText = el('strong', '', '');
+    progText.id = 'lab-' + lesson.id + '-step-label';
+    progLine.appendChild(progText);
+    companion.appendChild(progLine);
+    var barWrap = el('div', 'progress-bar lab-progress-bar', '');
+    barWrap.id = 'lab-' + lesson.id + '-step-bar';
+    barWrap.setAttribute('role', 'progressbar');
+    barWrap.setAttribute('aria-valuemin', '0');
+    barWrap.setAttribute('aria-valuemax', '100');
+    barWrap.setAttribute('aria-valuenow', '0');
+    var barFill = el('div', 'progress-fill', '');
+    barFill.id = 'lab-' + lesson.id + '-step-fill';
+    barWrap.appendChild(barFill);
+    companion.appendChild(barWrap);
+    var stepsWrap = el('div', 'lab-steps', '');
+    lesson.procedure.forEach(function (s, i) {
+      var step = el('div', 'lab-step', '');
+      step.id = 'lab-' + lesson.id + '-step-' + i;
+      step.hidden = (i !== labCurrentStep[lesson.id]);
+      var title = el('h4', 'lab-step-title', '');
+      title.textContent = 'Step ' + (i + 1) + ' — ' + s.objective;
+      step.appendChild(title);
+      var envP = el('p', '', '');
+      envP.appendChild(el('span', 'lab-env', s.env));
+      step.appendChild(envP);
+      step.appendChild(lessonCodeFigure(s.env, s.env, s.command, false));
+      var expl = el('p', '', '');
+      expl.textContent = s.explanation;
+      step.appendChild(expl);
+      var expH = el('p', '', '');
+      expH.appendChild(el('strong', '', 'Expected output'));
+      step.appendChild(expH);
+      step.appendChild(lessonCodeFigure('', 'Example output', s.expected, true));
+      var obs = el('p', '', '');
+      obs.appendChild(el('strong', '', 'What to check: '));
+      obs.appendChild(document.createTextNode(s.observe));
+      step.appendChild(obs);
+      if (s.errors) {
+        var hint = el('details', 'lab-hint', '');
+        hint.appendChild(el('summary', '', 'If this goes wrong'));
+        var hintP = el('p', '', '');
+        hintP.textContent = s.errors;
+        hint.appendChild(hintP);
+        step.appendChild(hint);
+      }
+      var checkRow = el('label', 'lab-step-check', '');
+      var cb = el('input', '', '');
+      cb.type = 'checkbox';
+      cb.checked = prog.steps.indexOf(i) !== -1;
+      cb.addEventListener('change', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        var at = pr.steps.indexOf(i);
+        if (cb.checked && at === -1) pr.steps.push(i);
+        if (!cb.checked && at !== -1) pr.steps.splice(at, 1);
+        pr.procedure = lessonStepsDone(pr, lesson);
+        touchLesson(lesson.id);
+        refreshLabLesson(lesson);
+      });
+      checkRow.appendChild(cb);
+      checkRow.appendChild(document.createTextNode(' Step complete — I ran this and saw the expected result'));
+      step.appendChild(checkRow);
+      stepsWrap.appendChild(step);
+    });
+    companion.appendChild(stepsWrap);
+    var stepNav = el('div', 'lab-step-nav', '');
+    var prevBtn = el('button', 'quiz-btn', '← Previous step');
+    prevBtn.type = 'button';
+    prevBtn.id = 'lab-' + lesson.id + '-prev';
+    prevBtn.addEventListener('click', function () { showLabStep(lesson.id, labCurrentStep[lesson.id] - 1); });
+    var nextBtn = el('button', 'quiz-btn', 'Next step →');
+    nextBtn.type = 'button';
+    nextBtn.id = 'lab-' + lesson.id + '-next';
+    nextBtn.addEventListener('click', function () { showLabStep(lesson.id, labCurrentStep[lesson.id] + 1); });
+    stepNav.appendChild(prevBtn);
+    stepNav.appendChild(nextBtn);
+    companion.appendChild(stepNav);
+    article.appendChild(companion);
+
+    // Right-panel lab progress block (step list with jump-to-step).
+    var progressBlock = el('div', 'lab-panel-progress', '');
+    progressBlock.appendChild(el('h4', '', 'Lab progress'));
+    var pbLine = el('p', '', '');
+    pbLine.id = 'lab-' + lesson.id + '-panel-line';
+    progressBlock.appendChild(pbLine);
+    var stepList = el('ol', 'lab-panel-steps', '');
+    lesson.procedure.forEach(function (s, i) {
+      var li = el('li', '', '');
+      var b = el('button', 'lab-panel-step', '');
+      b.type = 'button';
+      b.textContent = (i + 1) + '. ' + s.objective;
+      b.addEventListener('click', function () { showLabStep(lesson.id, i); });
+      li.appendChild(b);
+      stepList.appendChild(li);
+    });
+    progressBlock.appendChild(stepList);
+
+    // D. Practical task — independent exercise, different from the guided
+    // procedure (its own commands and its own decision to make).
+    article.appendChild(lessonSectionHeading(lesson, 'exercise', 'Practical task'));
+    var ex = lesson.exercise;
+    var exSc = el('p', '', '');
+    exSc.textContent = ex.scenario;
+    article.appendChild(exSc);
+    var exReq = el('p', '', '');
+    exReq.appendChild(el('strong', '', 'Requirements: '));
+    exReq.appendChild(document.createTextNode(ex.requirements.join(' ')));
+    article.appendChild(exReq);
+    var exStart = el('p', '', '');
+    exStart.appendChild(el('strong', '', 'Starting conditions: '));
+    exStart.appendChild(document.createTextNode(ex.starting));
+    article.appendChild(exStart);
+    var exTasks = el('ol', '', '');
+    ex.tasks.forEach(function (t) {
+      var li = el('li', '', '');
+      li.textContent = t;
+      exTasks.appendChild(li);
+    });
+    article.appendChild(exTasks);
+    var exExp = el('p', '', '');
+    exExp.appendChild(el('strong', '', 'Expected result: '));
+    exExp.appendChild(document.createTextNode(ex.expected));
+    article.appendChild(exExp);
+    var exVer = el('p', '', '');
+    exVer.appendChild(el('strong', '', 'How to tell it worked: '));
+    exVer.appendChild(document.createTextNode(ex.verification));
+    article.appendChild(exVer);
+    var exComp = el('p', '', '');
+    exComp.appendChild(el('strong', '', 'Completion criteria: '));
+    exComp.appendChild(document.createTextNode(ex.completion.join(' · ')));
+    article.appendChild(exComp);
+    if (ex.hints && ex.hints.length) {
+      var hints = el('details', 'lesson-hints', '');
+      hints.appendChild(el('summary', '', 'Hints (reveal one at a time)'));
+      var hintsList = el('ol', '', '');
+      ex.hints.forEach(function (hint) {
+        var li = el('li', '', '');
+        li.textContent = hint;
+        hintsList.appendChild(li);
+      });
+      hints.appendChild(hintsList);
+      article.appendChild(hints);
+    }
+    var exToggle = el('button', 'lesson-toggle' + (prog.exercise ? ' is-done' : ''), '');
+    exToggle.type = 'button';
+    exToggle.textContent = (prog.exercise ? '✓ ' : '') + 'Mark practical exercise done';
+    exToggle.setAttribute('aria-pressed', prog.exercise ? 'true' : 'false');
+    exToggle.addEventListener('click', function () {
+      var pr = ensureLessonProgress(lesson.id);
+      pr.exercise = !pr.exercise;
+      exToggle.classList.toggle('is-done', pr.exercise);
+      exToggle.textContent = (pr.exercise ? '✓ ' : '') + 'Mark practical exercise done';
+      exToggle.setAttribute('aria-pressed', pr.exercise ? 'true' : 'false');
+      touchLesson(lesson.id);
+      refreshLabLesson(lesson);
+    });
+    article.appendChild(exToggle);
+
+    // E. Verify your work — the single validation checklist. Read-only
+    // re-runs of checks the guided steps already ran once; this section
+    // is the only place validation lives (not duplicated into the
+    // exercise or troubleshooting).
+    article.appendChild(lessonSectionHeading(lesson, 'verify', 'Verify your work'));
+    var verIntro = el('p', '', 'The guided steps already ran these checks once. Re-run them here to confirm the result still holds, and tick each one as you confirm it. These are read-only checks — nothing here changes data.');
+    article.appendChild(verIntro);
+    var verList = el('div', 'lab-verify', '');
+    lesson.validation.forEach(function (v, i) {
+      var row = el('div', 'lab-verify-row', '');
+      var checkRow = el('label', 'lab-verify-check', '');
+      var vcb = el('input', '', '');
+      vcb.type = 'checkbox';
+      vcb.checked = prog.verifyChecks.indexOf(i) !== -1;
+      vcb.addEventListener('change', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        var at = pr.verifyChecks.indexOf(i);
+        if (vcb.checked && at === -1) pr.verifyChecks.push(i);
+        if (!vcb.checked && at !== -1) pr.verifyChecks.splice(at, 1);
+        pr.verified = pr.verifyChecks.length >= lesson.validation.length;
+        touchLesson(lesson.id);
+        refreshLabLesson(lesson);
+      });
+      checkRow.appendChild(vcb);
+      checkRow.appendChild(document.createTextNode(' ' + v.check));
+      row.appendChild(checkRow);
+      var good = el('p', '', '');
+      good.appendChild(el('strong', '', 'Good: '));
+      good.appendChild(document.createTextNode(v.good));
+      row.appendChild(good);
+      row.appendChild(lessonCodeFigure(v.env, v.env, v.command, false));
+      var bad = el('p', '', '');
+      bad.appendChild(el('strong', '', 'If it differs: '));
+      bad.appendChild(document.createTextNode(v.bad));
+      row.appendChild(bad);
+      verList.appendChild(row);
+    });
+    article.appendChild(verList);
+
+    // F. Record evidence — what actually happened in the learner's lab.
+    article.appendChild(lessonSectionHeading(lesson, 'evidence', 'Record evidence'));
+    var evIntro = el('p', '', 'Record what actually happened in your lab — not what the lesson says should happen. This is your evidence for the capstone and for an interviewer who asks "prove it".');
+    article.appendChild(evIntro);
+    var evLine = el('p', 'lesson-complete-note', '');
+    evLine.id = 'lesson-' + lesson.id + '-evidence-line';
+    article.appendChild(evLine);
+    var evForm = el('div', 'lab-evidence', '');
+    var ev = prog.evidence && typeof prog.evidence === 'object' ? prog.evidence : defaultEvidence();
+    function evField(key, label, multiline) {
+      var wrap = el('div', 'lab-ev-field', '');
+      var lab = el('label', '', '');
+      lab.textContent = label;
+      var input = multiline ? el('textarea', '', '') : el('input', '', '');
+      if (!multiline) input.type = 'text';
+      input.id = 'lab-' + lesson.id + '-ev-' + key;
+      input.value = ev[key] || '';
+      input.addEventListener('input', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        pr.evidence[key] = input.value;
+        touchLesson(lesson.id);
+        refreshLabLesson(lesson);
+      });
+      lab.appendChild(input);
+      wrap.appendChild(lab);
+      evForm.appendChild(wrap);
+      return input;
+    }
+    evField('command', 'Actual command executed', true);
+    evField('output', 'Actual output or result', true);
+    evField('notes', 'Notes', true);
+    evField('timeTaken', 'Time taken', false);
+    evField('evidenceRef', 'Screenshot or evidence reference (file name or link)', false);
+    evField('problems', 'Problems encountered and how you resolved them', true);
+    var noOutRow = el('label', 'lab-ev-nooutput', '');
+    var noOutCb = el('input', '', '');
+    noOutCb.type = 'checkbox';
+    noOutCb.id = 'lab-' + lesson.id + '-ev-nooutput';
+    noOutCb.checked = ev.noOutput === true;
+    noOutCb.addEventListener('change', function () {
+      var pr = ensureLessonProgress(lesson.id);
+      pr.evidence.noOutput = noOutCb.checked;
+      touchLesson(lesson.id);
+      refreshLabLesson(lesson);
+    });
+    noOutRow.appendChild(noOutCb);
+    noOutRow.appendChild(document.createTextNode(' No output to record for this lab'));
+    evForm.appendChild(noOutRow);
+    article.appendChild(evForm);
+    var evNb = el('p', '', '');
+    evNb.appendChild(document.createTextNode('Longer notes live in the '));
+    var evNbA = el('a', '', 'Lab Notebook for this lab');
+    evNbA.href = '#lab-notebook';
+    evNb.appendChild(evNbA);
+    evNb.appendChild(document.createTextNode('.'));
+    article.appendChild(evNb);
+
+    // G. Production scenario + knowledge check (shared renderers).
+    renderLessonScenario(article, lesson);
+    var scLine = el('p', 'lesson-complete-note', '');
+    scLine.id = 'lesson-' + lesson.id + '-scenario-line';
+    article.appendChild(scLine);
+    renderLessonKc(article, lesson);
+    var kcRow = el('div', 'lesson-complete-row', '');
+    var kcLine = el('span', 'lesson-complete-note', '');
+    kcLine.id = 'lesson-' + lesson.id + '-kc-line';
+    kcRow.appendChild(kcLine);
+    var kcClear = el('button', 'lesson-toggle', 'Clear knowledge-check answers');
+    kcClear.type = 'button';
+    kcClear.addEventListener('click', function () {
+      var pr = ensureLessonProgress(lesson.id);
+      pr.kcAnswers = {};
+      pr.kc = false;
+      touchLesson(lesson.id);
+      var sh = document.querySelector('.lesson-page[data-lesson="' + lesson.id + '"]');
+      if (sh) delete sh.dataset.rendered;
+      renderLessons();
+    });
+    kcRow.appendChild(kcClear);
+    article.appendChild(kcRow);
+
+    // H. Complete the lab — gated on steps + exercise + verification +
+    // evidence + the learner's explicit confirmation. Never auto-ticked.
+    article.appendChild(lessonSectionHeading(lesson, 'completion', 'Complete the lab'));
+    var gateIntro = el('p', '', 'The checkbox below unlocks when the lab is genuinely done. Nothing here is automatic:');
+    article.appendChild(gateIntro);
+    var gateList = el('ul', 'lab-gate-list', '');
+    gateList.id = 'lab-' + lesson.id + '-gate-list';
+    article.appendChild(gateList);
+    var confirmRow = el('label', 'lab-confirm', '');
+    var confirmCb = el('input', '', '');
+    confirmCb.type = 'checkbox';
+    confirmCb.id = 'lab-' + lesson.id + '-confirm';
+    confirmCb.checked = prog.labComplete === true;
+    confirmCb.addEventListener('change', function () {
+      var pr = ensureLessonProgress(lesson.id);
+      pr.labComplete = confirmCb.checked;
+      touchLesson(lesson.id);
+      refreshLabLesson(lesson);
+    });
+    confirmRow.appendChild(confirmCb);
+    confirmRow.appendChild(document.createTextNode(' I confirm I completed this lab and recorded the evidence above.'));
+    article.appendChild(confirmRow);
+    function labToggle(label, key) {
+      var b = el('button', 'lesson-toggle' + (prog[key] ? ' is-done' : ''), '');
+      b.type = 'button';
+      b.textContent = (prog[key] ? '✓ ' : '') + label;
+      b.setAttribute('aria-pressed', prog[key] ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        var pr = ensureLessonProgress(lesson.id);
+        pr[key] = !pr[key];
+        b.classList.toggle('is-done', pr[key]);
+        b.textContent = (pr[key] ? '✓ ' : '') + label;
+        b.setAttribute('aria-pressed', pr[key] ? 'true' : 'false');
+        touchLesson(lesson.id);
+        refreshLabLesson(lesson);
+      });
+      article.appendChild(b);
+      return b;
+    }
+    labToggle('Mark lesson read', 'read');
+    if (lesson.video) labToggle('Mark video watched (optional — never required)', 'video');
+    var status = el('p', 'lesson-status', '');
+    status.id = 'lesson-' + lesson.id + '-status';
+    article.appendChild(status);
+    var boxRow = el('div', 'lesson-complete-row lesson-final', '');
+    var label = el('label', '', '');
+    var box = el('input', '', '');
+    box.type = 'checkbox';
+    box.id = 'lab-' + lesson.id + '-task-box';
+    box.setAttribute('data-task', lesson.taskId);
+    if (state.tasks[lesson.taskId]) box.checked = true;
+    label.appendChild(box);
+    label.appendChild(document.createTextNode(' Mark lesson complete — counts toward workshop progress (this is the task checkbox).'));
+    boxRow.appendChild(label);
+    article.appendChild(boxRow);
+    renderLessonNav(article, lesson, mod);
+    layout.appendChild(article);
+    renderLessonPanel(layout, lesson, LAB_SECTIONS, progressBlock);
+    shell.appendChild(layout);
+    updateLessonDot();
+    syncLessonEvidence(lesson);
+    refreshLabLesson(lesson);
+  }
+
   function renderLessons() {
     if (!window.LESSON_CONTENT || !window.LESSON_CONTENT.length) return;
     window.LESSON_CONTENT.forEach(function (lesson) {
@@ -930,35 +1698,10 @@
       shell.innerHTML = '';
       var layout = el('div', 'lesson-layout', '');
       var article = el('article', 'lesson-main', '');
-      // Header: title, meta line, safety warning.
-      var crumbs = el('p', 'crumbs', '');
-      var crumbA = el('a', '', 'Dashboard');
-      crumbA.href = '#overview';
-      crumbs.appendChild(crumbA);
-      crumbs.appendChild(document.createTextNode(' / '));
-      var crumbM = el('a', '', moduleTitle(TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module, 'full'));
-      crumbM.href = '#' + (TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module);
-      crumbs.appendChild(crumbM);
-      crumbs.appendChild(document.createTextNode(' / '));
-      var crumbHere = el('span', 'crumbs-here', '');
-      crumbHere.textContent = lesson.title;
-      crumbs.appendChild(crumbHere);
-      article.appendChild(crumbs);
-      var h = el('h3', '', '');
-      h.textContent = 'Lesson: ' + lesson.title;
-      article.appendChild(h);
-      var meta = el('p', 'lesson-meta', '');
       var mod = TASK_BY_ID[lesson.id] ? TASK_BY_ID[lesson.id].module : lesson.module;
-      var modTasks = TASK_REGISTRY.filter(function (t) { return t.module === mod; });
-      var taskNo = modTasks.findIndex(function (t) { return t.id === lesson.id; }) + 1;
-      meta.textContent = moduleTitle(mod, 'short') + ' · Task ' + taskNo + ' of ' + modTasks.length + ' · Class ' + lesson.labClass + ' — ' + (lesson.labClass === 'A' ? 'Executable in the existing lab' : lesson.labClass === 'B' ? 'Requires additional infrastructure' : lesson.labClass === 'C' ? 'Simulation or conceptual exercise' : 'Video demonstration only') + ' · Reading ~' + lesson.meta.readingMinutes + ' min · Hands-on ~' + lesson.meta.handsOnMinutes + ' min · ' + lesson.meta.difficulty;
-      article.appendChild(meta);
-      if (lesson.meta.safety) {
-        var saf = el('p', 'warning safety-warning', '');
-        saf.innerHTML = '<strong>⚠ Safety.</strong> ';
-        saf.appendChild(document.createTextNode(lesson.meta.safety));
-        article.appendChild(saf);
-      }
+      if (lesson.labUX) { renderLabLesson(lesson, shell, layout, article, mod); return; }
+      // Header: title, meta line, safety warning.
+      renderLessonHeader(article, lesson, mod);
       // Objectives.
       article.appendChild(lessonSectionHeading(lesson, 'objectives', 'Learning objectives'));
       var objIntro = el('p', '', 'By the end of this lesson, you should be able to:');
@@ -1146,140 +1889,16 @@
         article.appendChild(box);
       });
       // Production scenario.
-      article.appendChild(lessonSectionHeading(lesson, 'scenario', 'Production DBA scenario'));
-      var sc = lesson.scenario;
-      var scTitle = el('p', '', '');
-      var scTitleStrong = el('strong', '', sc.title);
-      scTitle.appendChild(scTitleStrong);
-      article.appendChild(scTitle);
-      var scStory = el('p', '', '');
-      scStory.textContent = sc.story;
-      article.appendChild(scStory);
-      var rubric = el('p', 'lesson-rubric', '');
-      rubric.textContent = sc.rubric;
-      article.appendChild(rubric);
-      var scScore = el('p', 'lesson-scenario-score', '');
-      scScore.id = 'lesson-' + lesson.id + '-scenario-score';
-      article.appendChild(scScore);
-      sc.questions.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'scenario'); });
-      var scProg = getLessonProgress(lesson.id);
-      if (scProg.scenario) {
-        var sc0 = scProg.scenario;
-        scScore.textContent = 'Scenario score: ' + sc0.score + ' / ' + sc0.total + (sc0.dangerous ? ' — includes a dangerous action (Safety 0).' : '');
-      }
+      renderLessonScenario(article, lesson);
       // Knowledge check (lesson-level; separate from the 49).
-      article.appendChild(lessonSectionHeading(lesson, 'kc', 'Knowledge check'));
-      var kcNote = el('p', 'note', 'Lesson-level check — separate from the workshop\'s 49 knowledge checks. Answer all questions to mark this part done.');
-      article.appendChild(kcNote);
-      lesson.kc.forEach(function (q, i) { renderLessonMcq(article, lesson, q, i, 'kc'); });
+      renderLessonKc(article, lesson);
       // Completion panel.
       renderLessonCompletion(lesson, article);
-      // Prev / next lesson navigation. Order is TASK_REGISTRY order, restricted
-      // to the lessons that exist in LESSON_CONTENT — so LESSON_CONTENT
-      // itself does not have to be in registry order (batches are appended).
-      // At the ends, link back to the module section (first lesson) or the
-      // dashboard (last lesson).
-      var nav = el('nav', 'lesson-nav', '');
-      nav.setAttribute('aria-label', 'Lesson navigation');
-      var orderedLessons = TASK_REGISTRY.map(function (t) {
-        for (var k = 0; k < window.LESSON_CONTENT.length; k++) {
-          if (window.LESSON_CONTENT[k].id === t.id) return window.LESSON_CONTENT[k];
-        }
-        return null;
-      }).filter(function (l) { return !!l; });
-      var lessonIdx = orderedLessons.indexOf(lesson);
-      var prev = el('a', 'lesson-nav-prev', '');
-      if (lessonIdx > 0) {
-        prev.textContent = '← Previous: ' + orderedLessons[lessonIdx - 1].title;
-        prev.href = '#lesson-' + orderedLessons[lessonIdx - 1].id;
-      } else {
-        prev.textContent = '← Back to ' + moduleTitle(mod, 'short');
-        prev.href = '#' + mod;
-      }
-      var next = el('a', 'lesson-nav-next', '');
-      if (lessonIdx >= 0 && lessonIdx < orderedLessons.length - 1) {
-        next.textContent = 'Next: ' + orderedLessons[lessonIdx + 1].title + ' →';
-        next.href = '#lesson-' + orderedLessons[lessonIdx + 1].id;
-      } else {
-        next.textContent = 'Workshop complete — back to Dashboard →';
-        next.href = '#overview';
-      }
-      nav.appendChild(prev);
-      nav.appendChild(next);
-      article.appendChild(nav);
+      // Prev / next lesson navigation.
+      renderLessonNav(article, lesson, mod);
       // Right panel: TOC, objectives checklist, lab status, references.
-      var panel = el('aside', 'lesson-panel', '');
-      panel.setAttribute('aria-label', 'Lesson guide');
-      var det = el('details', '', '');
-      det.setAttribute('open', '');
-      if (window.innerWidth && window.innerWidth <= 1024) det.removeAttribute('open');
-      var sum = el('summary', '', 'Lesson guide');
-      det.appendChild(sum);
-      var tocH = el('h4', '', 'Contents');
-      det.appendChild(tocH);
-      var toc = el('ul', 'lesson-toc', '');
-      LESSON_SECTIONS.forEach(function (sec) {
-        var has = false;
-        if (sec.key === 'diagram') has = !!lesson.diagram;
-        else if (sec.key === 'watch') has = !!lesson.video;
-        else has = true;
-        if (!has) return;
-        var li = el('li', '', '');
-        var a = el('a', '', sec.title);
-        a.href = '#lesson-' + lesson.id + '-' + sec.key;
-        li.appendChild(a);
-        toc.appendChild(li);
-      });
-      det.appendChild(toc);
-      var objH = el('h4', '', 'Learning objectives');
-      det.appendChild(objH);
-      var objCheck = el('ul', 'lesson-panel-objectives', '');
-      var lp = getLessonProgress(lesson.id);
-      lesson.objectives.forEach(function (o, i) {
-        var li = el('li', '', '');
-        var lab = el('label', '', '');
-        var cb = el('input', '', '');
-        cb.type = 'checkbox';
-        cb.checked = lp.objectives.indexOf(i) !== -1;
-        cb.addEventListener('change', function () {
-          var pr = ensureLessonProgress(lesson.id);
-          var at = pr.objectives.indexOf(i);
-          if (cb.checked && at === -1) pr.objectives.push(i);
-          if (!cb.checked && at !== -1) pr.objectives.splice(at, 1);
-          touchLesson(lesson.id);
-        });
-        lab.appendChild(cb);
-        lab.appendChild(document.createTextNode(' ' + o));
-        li.appendChild(lab);
-        objCheck.appendChild(li);
-      });
-      det.appendChild(objCheck);
-      var labH = el('h4', '', 'Lab status');
-      det.appendChild(labH);
-      var labP = el('p', '', '');
-      var labBadge = el('span', 'lab-class lab-class-' + lesson.labClass.toLowerCase(), 'Class ' + lesson.labClass);
-      labP.appendChild(labBadge);
-      labP.appendChild(document.createTextNode(' ' + lesson.meta.environment));
-      det.appendChild(labP);
-      var prereq = el('p', '', '');
-      var prereqStrong = el('strong', '', 'Prerequisites: ');
-      prereq.appendChild(prereqStrong);
-      prereq.appendChild(document.createTextNode(lesson.meta.prerequisites.join('; ')));
-      det.appendChild(prereq);
-      var refH = el('h4', '', 'Important references');
-      det.appendChild(refH);
-      var refList = el('ul', 'lesson-refs', '');
-      lesson.references.forEach(function (r) {
-        var li = el('li', '', '');
-        var a = el('a', '', r.label);
-        a.href = r.href;
-        li.appendChild(a);
-        refList.appendChild(li);
-      });
-      det.appendChild(refList);
-      panel.appendChild(det);
       layout.appendChild(article);
-      layout.appendChild(panel);
+      renderLessonPanel(layout, lesson, LESSON_SECTIONS, null);
       shell.appendChild(layout);
       updateLessonDot();
       syncLessonEvidence(lesson);
